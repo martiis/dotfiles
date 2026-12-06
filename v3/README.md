@@ -11,7 +11,8 @@ Nothing here is applied automatically.
 | `alacritty/` | Stow package: Gruvbox Dark, Meslo font, audio bell, XDG terminal preferences |
 | `zsh/` | Stow package: portable additions in `~/.config/zsh/v3.zsh`; no copy of a personal `.zshrc` |
 | `tmux/` | Stow package: current layout, bindings, plugin declarations, RAM/rename helpers |
-| `herdr/` | Stow package: `config.toml` only — tmux-style Ctrl+s bindings, Gruvbox, lazygit popup |
+| `herdr/` | Stow package for Herdr TUI: `config.toml`, Ctrl+s bindings, Gruvbox, lazygit popup |
+| `herdr-app/` | Optional Stow package for the desktop app: preferences, keymap, Gruvbox theme, and Pi sidebar |
 | `yazi/` | Stow package: Zed editor and Lectio TUI for Markdown; no plugins or state |
 | `zed/` | Optional Stow package: editor settings and keymap only; link separately |
 | `git/` | Non-stowed templates for managed blocks in private `~/.gitconfig` and `~/.gitignore` |
@@ -56,7 +57,7 @@ not install applications or plugins. Explicit `--apply --packages` (or
   Plugin code is not vendored. The opt-in package stage clones TPM, Oh My Zsh,
   zsh-autosuggestions, and zsh-syntax-highlighting from public GitHub repositories;
   it does not install the plugins declared in the tmux config.
-- Herdr: install it yourself (it self-updates with `herdr update`); it is not an
+- Herdr TUI: install it yourself (it self-updates with `herdr update`); it is not an
   Arch package, so the package stage does not install it. The popup uses `lazygit`.
   It shares tmux's Ctrl+s prefix, so do not nest tmux inside Herdr without a
   private prefix change. Only `config.toml` is linked: Herdr keeps sockets, logs,
@@ -150,6 +151,42 @@ If you did not opt into `--packages`, optionally install TPM separately at
 Then use prefix + I to install the declared tmux plugins (the prefix here is
 Ctrl+s). Those plugins are not installed by the package stage. Without them the
 full tmux theme/status modules are unavailable. TPM loading is skipped when absent.
+
+## Optional Herdr App
+
+Herdr App is separate from the TUI. Install Herdr App and Herdr Core yourself.
+This package was checked with App 0.1.18. The keymap uses Ctrl+s as a prefix;
+Ctrl+s followed by g opens a lazygit tab. The terminal font uses MesloLGS Nerd Font.
+
+Run these from the repository root with the default XDG config directory
+(`~/.config`):
+
+```sh
+stow --no-folding -d v3 -n -v -t "$HOME" herdr-app   # preview
+stow --no-folding -d v3 -v -t "$HOME" herdr-app      # apply after review
+stow --no-folding -d v3 -D -v -t "$HOME" herdr-app   # unlink
+```
+
+If the preview reports conflicts, back up and move aside only the named files
+outside the checkout. Do not use `--adopt` or move the whole config directory.
+Keep `--no-folding` on every command. This links individual files and keeps
+sessions, caches, UI state, and other mods local. Herdr App 0.1.18 follows
+the settings link when it saves. Changes in the app can reach the checkout,
+so review the diff before committing, especially after setting a worktree
+directory.
+
+Select `main-pi` in the layout picker (Ctrl+Shift+L) to use the Pi sidebar.
+It can show live counts when a separate Pi extension publishes the
+`pi.subagents` terminal label. The dotfiles do not install that extension.
+Without it, the panel still shows the normal agent list.
+
+The `main-pi` layout and `agents-pi` mod are modified copies of the `main`
+layout and `agents` mod from [Herdr App v0.1.18](https://github.com/herdrdev/herdr-app/tree/v0.1.18/defaults).
+The layout selects the Pi mod and adjusts pane styling. The mod adds the
+subagent badge and keeps the parent marked as working while the count is active.
+The badge code lives in `main.js` because Herdr rejects relative imports that
+resolve outside the local mod directory.
+See the upstream [Apache 2.0 license](licenses/herdr-app/LICENSE).
 
 ## Optional Zed settings
 

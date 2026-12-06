@@ -91,7 +91,7 @@ and unstow commands.
 - Requirement: GNU Stow must be installed and on your `PATH`.
 
 ### Notes
-- Replace <package> with package directories inside the chosen version. The v3 installer links `alacritty`, `zsh`, `tmux`, `herdr`, and `yazi`. [Link Zed separately](v3/README.md#optional-zed-settings) if you use it. GNOME settings are applied separately.
+- Replace <package> with package directories inside the chosen version. The v3 installer links `alacritty`, `zsh`, `tmux`, `herdr`, and `yazi`. [Link Herdr App](v3/README.md#optional-herdr-app) and [Zed](v3/README.md#optional-zed-settings) separately if you use them. GNOME settings are applied separately.
 - If you see conflicts, Stow will abort. Move or back up the existing files first, then retry — or use `v2/stow.sh` in v2, which will back up conflicting targets automatically and then stow.
 - You can target a different home with -t /path/to/home if needed.
 - You can mix packages across versions, but never link overlapping configurations from multiple versions.

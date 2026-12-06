@@ -111,6 +111,43 @@ class PackageTests(unittest.TestCase):
             subprocess.run(command + ["-D", "zed"], env=env, check=True, capture_output=True)
             self.assertEqual(list(zed.iterdir()), [local_file])
 
+    @unittest.skipUnless(shutil.which("stow"), "GNU Stow is required")
+    def test_optional_herdr_app_links_files_without_folding_state_directories(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory)
+            app = target / ".config/herdr-app"
+            source = V3 / "herdr-app/.config/herdr-app"
+            env = dict(os.environ, HOME=directory)
+            command = ["stow", "--no-folding", "-d", str(V3), "-t", directory]
+            expected = {
+                "keys.json", "settings.json", "themes/gruvbox.json", "layouts/main-pi.json",
+                "mods/agents-pi/main.js", "mods/agents-pi/mod.json",
+            }
+            subprocess.run(command + ["herdr-app"], env=env, check=True, capture_output=True)
+            self.assertEqual(
+                {p.relative_to(app).as_posix() for p in app.rglob("*") if p.is_file()},
+                expected,
+            )
+            for relative in expected:
+                linked = app / relative
+                self.assertTrue(linked.is_symlink())
+                self.assertEqual(linked.resolve(), source / relative)
+                for parent in linked.parents:
+                    if parent == target:
+                        break
+                    self.assertFalse(parent.is_symlink())
+                if linked.suffix == ".json":
+                    json.loads(linked.read_text())
+
+            state = app / "layouts/.state/main-pi.json"
+            state.parent.mkdir()
+            state.write_text("{}\n")
+            view = app / "view.json"
+            view.write_text("{}\n")
+            subprocess.run(command + ["-D", "herdr-app"], env=env, check=True, capture_output=True)
+            self.assertEqual({p for p in app.rglob("*") if p.is_file()}, {state, view})
+            self.assertTrue(all(not (app / relative).is_symlink() for relative in expected))
+
     @unittest.skipUnless(shutil.which("herdr"), "Herdr is required")
     def test_herdr_accepts_config_from_temporary_config_home(self):
         with tempfile.TemporaryDirectory() as directory:
