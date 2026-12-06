@@ -1,18 +1,23 @@
 # Dotfiles
 
-## Start here: v3 on Arch Linux with GNOME
+## Start here: v3 on Arch or Ubuntu
+
+On Arch, install GNU Stow first with `sudo pacman -S stow`. On Ubuntu 24.04
+LTS, enable the Universe repository if needed. Setup offers to install
+`stow` and `python3` if either is missing.
+
+From the repository root, run:
 
 ```sh
 bash v3/setup.sh
 ```
 
-Run this from the repository root. If GNU Stow is missing, install it first with
-`sudo pacman -S stow`. Allow about 2 minutes to review the plan. Downloads and
-package installation take extra time.
+GNOME is optional. On Ubuntu, install Zed or Herdr App and Core separately
+before choosing their configs in guided setup.
 
 1. **Choose what you want.** Pick the base setup, Herdr App and Core, Zed, or
    GNOME preferences. Each is a separate choice. Press Enter to skip.
-2. **Read the preview.** Nothing has changed yet. If Stow finds a conflict,
+2. **Read the preview.** No configs have changed yet. If Stow finds a conflict,
    back up and move aside only the files it names, then rerun setup.
 3. **Confirm to apply.** The script installs and configures only what you chose.
    If you chose GNOME, it saves a private backup before replacing your custom

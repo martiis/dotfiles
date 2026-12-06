@@ -41,14 +41,18 @@ base=false
 herdr_app=false
 zed=false
 gnome=false
-ask 'Install the standard dotfiles and their Arch packages and plugins (includes the old Herdr TUI config)?' && base=true
-ask 'Install Herdr App and Herdr Core with the desktop config and Pi sidebar?' && herdr_app=true
-ask 'Install Zed with the dotfiles settings and keymap?' && zed=true
+ask 'Install the standard dotfiles, base packages, and plugins (includes the Herdr TUI config)?' && base=true
+ask 'Set up Herdr App and Herdr Core with the desktop config and Pi sidebar?' && herdr_app=true
+ask 'Set up Zed with the dotfiles settings and keymap?' && zed=true
 ask 'Import GNOME preferences? This replaces your custom shortcut and enabled extension lists after a backup.' && gnome=true
 
 if [[ $base == false && $herdr_app == false && $zed == false && $gnome == false ]]; then
   info 'Nothing selected. No changes made.'
   exit 0
+fi
+
+if [[ $base == true || $herdr_app == true || $zed == true ]]; then
+  select_package_manager
 fi
 
 stow_packages=()
@@ -59,18 +63,27 @@ if [[ $herdr_app == true ]]; then
   [[ ${HERDR_APP_HOME:-$HOME/.config/herdr-app} == "$HOME/.config/herdr-app" ]] ||
     die 'Unset HERDR_APP_HOME or set it to the default before linking Herdr App settings.'
   stow_packages+=(herdr-app)
-  if [[ $base == false ]]; then arch_packages+=(lazygit ttf-meslo-nerd); fi
-  if ! command -v herdr-app >/dev/null; then aur_packages+=(herdr-app-bin); fi
-  if ! command -v herdr-core >/dev/null; then aur_packages+=(herdr-core-bin); fi
+  if [[ $PACKAGE_MANAGER == pacman ]]; then
+    if [[ $base == false ]]; then arch_packages+=(lazygit ttf-meslo-nerd); fi
+    if ! command -v herdr-app >/dev/null; then aur_packages+=(herdr-app-bin); fi
+    if ! command -v herdr-core >/dev/null; then aur_packages+=(herdr-core-bin); fi
+  else
+    command -v herdr-app >/dev/null && command -v herdr-core >/dev/null ||
+      die 'Install Herdr App and Herdr Core and put herdr-app and herdr-core on PATH before selecting their configs on Ubuntu.'
+  fi
 fi
 if [[ $zed == true ]]; then
   stow_packages+=(zed)
-  arch_packages+=(zed adwaita-fonts)
+  if [[ $PACKAGE_MANAGER == pacman ]]; then
+    arch_packages+=(zed adwaita-fonts)
+  else
+    command -v zed >/dev/null ||
+      die 'Install Zed and put zed on PATH before selecting its configs on Ubuntu.'
+  fi
 fi
 
 if [[ $base == true || ${#arch_packages[@]} -gt 0 ]]; then
-  command -v pacman >/dev/null && command -v sudo >/dev/null ||
-    die 'Installing Arch packages requires pacman and sudo.'
+  require_package_manager
 fi
 if (( ${#aur_packages[@]} )); then
   (( EUID != 0 )) || die 'Run setup as your regular user to install AUR packages.'
@@ -85,6 +98,16 @@ fi
 if [[ $gnome == true ]]; then
   command -v dconf >/dev/null && [[ -n ${DBUS_SESSION_BUS_ADDRESS:-} ]] ||
     die 'Run GNOME setup from a GNOME desktop terminal with dconf installed.'
+fi
+
+if [[ $base == true || ${#stow_packages[@]} -gt 0 ]] && ubuntu_prerequisites_missing; then
+  info "Setup needs these Ubuntu prerequisites before it can preview the config links: ${UBUNTU_PREREQUISITES[*]}."
+  if ! ask 'Refresh APT and install the missing prerequisites now?'; then
+    info 'Setup cancelled. No changes made.'
+    exit 0
+  fi
+  APPLY=true
+  ensure_ubuntu_prerequisites
 fi
 
 APPLY=false
@@ -103,7 +126,7 @@ if (( ${#aur_packages[@]} )); then info "Would install AUR packages with $aur_he
 if [[ $gnome == true ]]; then info 'Would back up GNOME preferences to your home directory and import the dotfiles preferences.'; fi
 
 if ! ask 'Apply this plan?'; then
-  info 'Setup cancelled. No changes made.'
+  info 'Setup cancelled. No configs changed.'
   exit 0
 fi
 

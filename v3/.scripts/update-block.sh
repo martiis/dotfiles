@@ -92,12 +92,9 @@ else
 fi
 
 if [[ "$apply" == true ]]; then
-  command -v flock >/dev/null || fail 'Cannot update: GNU mv with atomic publication and flock are required.'
-  mv_version=$(mv --version) || fail 'Cannot update: GNU mv with atomic publication and flock are required.'
-  mv_help=$(mv --help) || fail 'Cannot update: GNU mv with atomic publication and flock are required.'
-  [[ "$mv_version" == *'GNU coreutils'* && "$mv_help" == *'--exchange'* &&
-     "$mv_help" == *'--no-copy'* && "$mv_help" == *'none-fail'* ]] ||
-    fail 'Cannot update: GNU mv with atomic publication and flock are required.'
+  ATOMIC_MOVE_DIR=$(dirname -- "$script")
+  source "$ATOMIC_MOVE_DIR/atomic-move.sh"
+  select_atomic_move || fail "$ATOMIC_MOVE_REQUIREMENTS"
   # Lock the directory inode, without creating a persistent lock file.
   exec {lock_fd}< "$parent"
   flock -n "$lock_fd" || fail 'Another updater is applying changes; no files changed.'
@@ -229,14 +226,14 @@ chmod "$mode" -- "$pending"
 if [[ -n "$backup" ]]; then
   [[ ! -L "$target" && -f "$target" ]] && cmp -s -- "$target" "$snapshot" ||
     fail 'Target changed during the update; refusing to replace it.'
-  # Stage on the backup filesystem before publication: --no-copy must fail
-  # here, never after replacing the target, if the directory crosses devices.
-  mv --no-copy -T -- "$pending" "$backup"
+  # Stage on the backup filesystem before publication. This move must fail
+  # without copying if the directory crosses devices.
+  atomic_move stage "$pending" "$backup"
   pending=''
   # This path may contain displaced user data even if mv fails or is interrupted.
   # Keep it unconditionally from BEFORE the exchange, including in EXIT cleanup.
   recovery=$backup
-  mv --exchange --no-copy -T -- "$backup" "$target"
+  atomic_move exchange "$backup" "$target"
   [[ ! -L "$backup" && -f "$backup" ]] || fail 'Target type changed during publication; recovery is required.'
   chmod 600 -- "$backup"
   # A late edit has already been displaced into the backup. Do not restore it
@@ -244,7 +241,7 @@ if [[ -n "$backup" ]]; then
   cmp -s -- "$backup" "$snapshot" || fail 'Target changed during publication; recovery is required.'
 else
   [[ ! -e "$target" && ! -L "$target" ]] || fail 'Target appeared during the update; refusing to replace it.'
-  mv --update=none-fail --no-copy -T -- "$pending" "$target"
+  atomic_move create "$pending" "$target"
   pending=''
 fi
 printf '%s\n' 'Updated the v3 managed block; existing settings preserved.'

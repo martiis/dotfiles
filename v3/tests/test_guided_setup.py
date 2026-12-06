@@ -22,7 +22,7 @@ class GuidedSetupTests(unittest.TestCase):
         self.log = root / "calls"
         self.gnome_input = root / "gnome-input"
         self.bash = shutil.which("bash")
-        for name in ("bash", "dirname", "stow", "mktemp", "rm", "cat", "perl"):
+        for name in ("bash", "dirname", "stow", "python3", "ln", "mktemp", "rm", "cat", "perl"):
             if executable := shutil.which(name):
                 (self.bin / name).symlink_to(executable)
         self.env = {
@@ -30,8 +30,10 @@ class GuidedSetupTests(unittest.TestCase):
             "PATH": str(self.bin),
             "MOCK_LOG": str(self.log),
             "GNOME_INPUT": str(self.gnome_input),
+            "DOTFILES_OS_RELEASE": str(root / "os-release"),
             "DBUS_SESSION_BUS_ADDRESS": "unix:path=/mock-bus",
         }
+        Path(self.env["DOTFILES_OS_RELEASE"]).write_text("ID=arch\n")
         self.mock("pacman", "exit 99")
         self.mock("sudo", 'printf "sudo:%s\\n" "$*" >> "$MOCK_LOG"')
         self.mock("yay", 'printf "yay:%s\\n" "$*" >> "$MOCK_LOG"')
@@ -107,6 +109,50 @@ esac''')
         self.assertEqual(self.log.read_text(), "sudo:pacman -S --needed lazygit ttf-meslo-nerd\n")
         self.assertTrue((self.home / ".config/herdr-app/settings.json").is_symlink())
         self.assertFalse((self.home / ".config/zed").exists())
+
+    def test_ubuntu_links_preinstalled_optional_apps_without_package_managers(self):
+        Path(self.env["DOTFILES_OS_RELEASE"]).write_text("ID=ubuntu\n")
+        for command in ("herdr-app", "herdr-core", "zed"):
+            self.mock(command, "exit 99")
+        self.run_setup("n\ny\ny\nn\ny\n")
+        self.assertTrue((self.home / ".config/herdr-app/settings.json").is_symlink())
+        self.assertTrue((self.home / ".config/zed/settings.json").is_symlink())
+        self.assertFalse(self.log.exists())
+
+    def test_ubuntu_can_decline_missing_prerequisites(self):
+        Path(self.env["DOTFILES_OS_RELEASE"]).write_text("ID=ubuntu\n")
+        (self.bin / "python3").unlink()
+        self.mock("zed", "exit 99")
+        output = self.run_setup("n\nn\ny\nn\nn\n")
+        self.assertIn("before it can preview the config links: python3", output)
+        self.assertIn("Setup cancelled", output)
+        self.assert_no_changes()
+
+    def test_ubuntu_can_install_missing_prerequisite_then_decline_config_changes(self):
+        Path(self.env["DOTFILES_OS_RELEASE"]).write_text("ID=ubuntu\n")
+        (self.bin / "python3").unlink()
+        self.env.update(REAL_PYTHON=shutil.which("python3"), MOCK_BIN=str(self.bin))
+        self.mock("apt-get", "exit 99")
+        self.mock("zed", "exit 99")
+        self.mock("sudo", '''printf "sudo:%s\\n" "$*" >> "$MOCK_LOG"
+case "$*" in
+  'apt-get update') ;;
+  'apt-get install python3') ln -s "$REAL_PYTHON" "$MOCK_BIN/python3" ;;
+  *) exit 99 ;;
+esac''')
+        output = self.run_setup("n\nn\ny\nn\ny\nn\n")
+        self.assertIn("Setup preview", output)
+        self.assertIn("No configs changed", output)
+        self.assertEqual(self.log.read_text().splitlines(), [
+            "sudo:apt-get update", "sudo:apt-get install python3",
+        ])
+        self.assertEqual(list(self.home.iterdir()), [])
+
+    def test_ubuntu_missing_optional_app_stops_before_any_changes(self):
+        Path(self.env["DOTFILES_OS_RELEASE"]).write_text("ID=ubuntu\n")
+        output = self.run_setup("n\nn\ny\ny\ny\n", success=False)
+        self.assertIn("Install Zed", output)
+        self.assert_no_changes()
 
     def test_package_failure_stops_before_linking(self):
         self.mock("sudo", "exit 99")

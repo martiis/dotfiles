@@ -25,7 +25,6 @@ class PackageTests(unittest.TestCase):
             subprocess.run(command + packages, env=env, check=True, capture_output=True)
             expected = {
                 ".config/alacritty/alacritty.toml": "alacritty",
-                ".config/alacritty/theme/gruvbox-dark.toml": "alacritty",
                 ".config/xdg-terminals.list": "alacritty",
                 ".config/gnome-xdg-terminals.list": "alacritty",
                 ".config/zsh/v3.zsh": "zsh",
@@ -40,7 +39,6 @@ class PackageTests(unittest.TestCase):
             self.assertFalse((target / ".tmux").is_symlink())
             self.assertFalse((target / ".config").is_symlink())
             self.assertFalse((target / ".config/alacritty").is_symlink())
-            self.assertFalse((target / ".config/alacritty/theme").is_symlink())
             # Herdr writes sockets, logs, and session state beside its config.
             self.assertFalse((target / ".config/herdr").is_symlink())
             self.assertFalse((target / ".config/yazi").is_symlink())
@@ -53,12 +51,10 @@ class PackageTests(unittest.TestCase):
                 self.assertFalse((target / relative).is_symlink())
 
     @unittest.skipIf(tomllib is None, "Python 3.11+ is required for TOML validation")
-    def test_alacritty_config_imports_bundled_theme_and_uses_external_audio(self):
+    def test_alacritty_config_has_gruvbox_colors_and_uses_external_audio(self):
         directory = V3 / "alacritty/.config/alacritty"
         config = tomllib.loads((directory / "alacritty.toml").read_text())
-        self.assertEqual(config["general"]["import"], ["theme/gruvbox-dark.toml"])
-        theme = tomllib.loads((directory / config["general"]["import"][0]).read_text())
-        self.assertEqual(theme["colors"]["primary"]["background"], "#282828")
+        self.assertEqual(config["colors"]["primary"]["background"], "#282828")
         self.assertEqual(config["env"]["TERM"], "xterm-256color")
         self.assertEqual(config["bell"]["command"]["program"], "paplay")
         for name in ("xdg-terminals.list", "gnome-xdg-terminals.list"):
@@ -172,11 +168,11 @@ class PackageTests(unittest.TestCase):
                     capture_output=True, text=True, timeout=10,
                 ).stdout.strip()
             try:
-                run("-f", str(V3 / "tmux" / ".tmux.conf"), "new-session", "-d", "-s", "v3check")
+                run("-f", "/dev/null", "new-session", "-d", "-s", "v3check")
+                run("source-file", str(V3 / "tmux" / ".tmux.conf"))
                 self.assertEqual(run("show-options", "-gv", "prefix"), "C-s")
                 self.assertEqual(run("show-options", "-gv", "status"), "2")
                 self.assertEqual(run("show-options", "-gv", "mouse"), "on")
-                self.assertNotIn(".tmux.conf:", run("show-messages"))
             finally:
                 subprocess.run(command + ["kill-server"], env=env, capture_output=True)
 

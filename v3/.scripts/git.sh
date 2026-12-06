@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Commands invoked by the shared Git block, as command:Arch-package pairs.
+# Commands invoked by the shared Git block, as command:package pairs.
 # Every package listed here must also be installed by install_core_tools.
 GIT_BLOCK_COMMANDS=(delta:git-delta nano:nano)
 
@@ -23,7 +23,7 @@ check_git_dependencies() {
   elif [[ "$stage" == preflight && "${PACKAGES:-false}" == true ]]; then
     info "Git block packages missing now; the package stage installs them: $missing"
   else
-    die "The Git block needs missing packages: $missing. Install them (sudo pacman -S --needed $missing), add --packages, or pass --allow-missing-deps."
+    die "The Git block needs missing packages: $missing. Install them with your package manager, add --packages, or pass --allow-missing-deps."
   fi
 }
 

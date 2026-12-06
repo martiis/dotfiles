@@ -24,7 +24,7 @@ class SetupScriptTests(unittest.TestCase):
         self.mock.mkdir()
         self.log = self.base / "external-calls"
         # Fail if a test attempts a package install or clone. Never run either.
-        for name in ("sudo", "pacman", "git"):
+        for name in ("sudo", "pacman", "apt-get", "git"):
             self.mock_command(name, 'printf "unexpected\\n" >> "$MOCK_LOG"\nexit 99\n')
         # Commands the Git block invokes; present by default so the host is irrelevant.
         for name in GIT_BLOCK_COMMANDS:
@@ -34,7 +34,12 @@ class SetupScriptTests(unittest.TestCase):
             PATH=str(self.mock) + os.pathsep + os.environ["PATH"],
             ZSH_CUSTOM=str(self.home / ".oh-my-zsh" / "custom"),
             CDPATH=".",
+            DOTFILES_OS_RELEASE=str(self.base / "os-release"),
         )
+        self.set_distro("ID=arch\n")
+
+    def set_distro(self, release):
+        Path(self.env["DOTFILES_OS_RELEASE"]).write_text(release)
 
     def mock_command(self, name, body):
         script = self.mock / name
@@ -42,10 +47,13 @@ class SetupScriptTests(unittest.TestCase):
         script.chmod(0o700)
 
     def hide_git_block_commands(self):
-        """Use a PATH where the Git block's commands do not exist at all."""
+        for name in GIT_BLOCK_COMMANDS:
+            (self.mock / name).unlink()
+        self.hide_commands(set(GIT_BLOCK_COMMANDS))
+
+    def hide_commands(self, hidden):
         visible = self.base / "visible-bin"
         visible.mkdir()
-        hidden = set(GIT_BLOCK_COMMANDS)
         seen = set()
         for directory in os.environ["PATH"].split(os.pathsep):
             if not directory or not os.path.isdir(directory):
@@ -56,8 +64,6 @@ class SetupScriptTests(unittest.TestCase):
                 if entry.is_file() and os.access(entry.path, os.X_OK):
                     seen.add(entry.name)
                     (visible / entry.name).symlink_to(entry.path)
-        for name in hidden:
-            (self.mock / name).unlink()
         self.env["PATH"] = str(self.mock) + os.pathsep + str(visible)
         self.env["MOCK_BIN"] = str(self.mock)
 
@@ -110,6 +116,84 @@ printf 'Clone diagnostic: %s\\n' "$target" >&2
         self.assertEqual(result.stdout.count(b"Would clone TPM."), 1)
         self.assertEqual(self.zshrc.read_bytes(), self.original)
         self.assertEqual(set(self.home.iterdir()), {self.zshrc})
+
+    def test_ubuntu_and_derivatives_preview_apt_packages(self):
+        for release in ('ID=ubuntu\nID_LIKE=debian\n', 'ID=linuxmint\nID_LIKE="ubuntu debian"\n'):
+            with self.subTest(release=release):
+                self.set_distro(release)
+                result = self.run_setup("--packages")
+                self.assertNotIn(b"Arch packages:", result.stdout)
+                lines = [line.split(b": ", 1)[1] for line in result.stdout.splitlines()
+                         if line.startswith(b"==> Would install Ubuntu packages:")]
+                packages = set(b" ".join(lines).split())
+                self.assertTrue({b"pulseaudio-utils", b"fd-find", b"git-delta",
+                                 b"tmux", b"zsh"}.issubset(packages))
+                self.assertFalse({b"libpulse", b"fd", b"yazi", b"lazygit",
+                                  b"ttf-meslo-nerd"}.intersection(packages))
+                self.assert_untouched()
+
+    def test_ubuntu_apply_uses_apt_not_pacman(self):
+        self.set_distro("ID=ubuntu\n")
+        self.mock_package_install()
+        self.mock_clone(success=True)
+        self.run_setup("--apply", "--packages", external=True)
+        transactions = [line for line in self.log.read_text().splitlines()
+                        if line.startswith("sudo:")]
+        self.assertEqual(len(transactions), 3)
+        self.assertTrue(all(call.startswith("sudo:apt-get install ") for call in transactions))
+        self.assertFalse(any("-y" in call.split() for call in transactions))
+        self.assertTrue((self.home / ".config/alacritty/alacritty.toml").is_symlink())
+        self.assertTrue((self.home / ".gitconfig").is_file())
+
+    def test_ubuntu_preview_shows_missing_prerequisites_without_writes(self):
+        self.set_distro("ID=ubuntu\n")
+        self.hide_commands({"stow", "python3"})
+        result = self.run_setup("--packages")
+        self.assertIn(b"Showing the package plan only", result.stdout)
+        self.assertIn(b"Would refresh APT and install Ubuntu prerequisites: stow python3.", result.stdout)
+        self.assert_untouched()
+
+    def test_ubuntu_installs_prerequisites_then_checks_conflicts_before_base_packages(self):
+        self.set_distro("ID=ubuntu\n")
+        self.hide_commands({"stow", "python3"})
+        self.env.update(REAL_STOW=shutil.which("stow"), REAL_PYTHON=shutil.which("python3"))
+        self.mock_command("sudo", '''printf "sudo:%s\\n" "$*" >> "$MOCK_LOG"
+case "$*" in
+  'apt-get update') ;;
+  'apt-get install stow python3')
+    ln -s "$REAL_STOW" "$MOCK_BIN/stow"
+    ln -s "$REAL_PYTHON" "$MOCK_BIN/python3" ;;
+  *) exit 99 ;;
+esac
+''')
+        config = self.home / ".tmux.conf"
+        config.write_bytes(b"keep existing")
+        self.run_setup("--apply", "--packages", success=False, external=True)
+        self.assertEqual(self.log.read_text().splitlines(), [
+            "sudo:apt-get update", "sudo:apt-get install stow python3",
+        ])
+        self.assertEqual(config.read_bytes(), b"keep existing")
+        self.assertEqual(self.zshrc.read_bytes(), self.original)
+        self.assertEqual(set(self.home.iterdir()), {self.zshrc, config})
+
+    def test_ubuntu_fails_if_apt_does_not_make_prerequisites_available(self):
+        self.set_distro("ID=ubuntu\n")
+        self.hide_commands({"stow"})
+        self.mock_package_install()
+        result = self.run_setup("--apply", command="packages", success=False, external=True)
+        self.assertIn(b"still missing on PATH: stow.", result.stderr)
+        self.assertEqual(self.log.read_text().splitlines(), [
+            "sudo:apt-get update", "sudo:apt-get install stow",
+        ])
+        self.assert_untouched()
+
+    def test_unknown_distro_refuses_packages_but_allows_config_only(self):
+        self.set_distro("ID=other\n")
+        result = self.run_setup("--apply", "--packages", success=False)
+        self.assertIn(b"Automatic package installation supports Arch and Ubuntu", result.stderr)
+        self.assert_untouched()
+        self.run_setup("--apply")
+        self.assertTrue((self.home / ".gitconfig").is_file())
 
     def test_conflicts_stop_before_packages_or_config_writes(self):
         config = self.home / ".tmux.conf"

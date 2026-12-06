@@ -6,7 +6,13 @@ if (( $+commands[eza] )); then
   (( ! $+aliases[ls] && ! $+functions[ls] )) && alias ls='eza -lh --group-directories-first --icons=auto'
   (( ! $+aliases[lt] && ! $+functions[lt] )) && alias lt='eza --tree --level=2 --long --icons --git'
 fi
-(( $+commands[bat] && ! $+aliases[cat] && ! $+functions[cat] )) && alias cat='bat'
+if (( ! $+aliases[cat] && ! $+functions[cat] )); then
+  if (( $+commands[bat] )); then
+    alias cat='bat'
+  elif (( $+commands[batcat] )); then
+    alias cat='batcat'
+  fi
+fi
 (( ! $+aliases[..] && ! $+functions[..] )) && alias ..='cd ..'
 (( ! $+aliases[...] && ! $+functions[...] )) && alias ...='cd ../..'
 (( ! $+aliases[....] && ! $+functions[....] )) && alias ....='cd ../../..'

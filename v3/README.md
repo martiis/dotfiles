@@ -1,8 +1,10 @@
-# v3 — Arch Linux + GNOME
+# v3 on Arch and Ubuntu
 
-Starting point for GNOME on Wayland with Alacritty, Zsh, tmux, Herdr, Yazi, and Git.
-Based on the current GNOME 51 setup; v1 and v2 remain unchanged.
-Nothing here is applied automatically.
+Alacritty, Zsh, tmux, Herdr, Yazi, and Git configs for Arch Linux and Ubuntu
+24.04 LTS. The package installer also recognizes Ubuntu derivatives that list
+`ubuntu` in `ID_LIKE` in `/etc/os-release`. They need the same package names.
+The optional GNOME preferences come from GNOME 51. The base setup does not
+require GNOME. v1 and v2 remain unchanged.
 
 ## Contents
 
@@ -30,27 +32,35 @@ No wallpaper, avatar, application history, or full dconf dump is included.
 
 Install only what you use. Nothing installs automatically: linking alone does
 not install applications or plugins. Explicit `--apply --packages` (or
-`bash v3/setup.sh packages --apply`) opts into Arch packages and plugin clones.
+`bash v3/setup.sh packages --apply`) opts into system packages and plugin clones.
 
-- Core: Bash, GNU coreutils/grep, GNU Stow, Zsh, Alacritty, tmux (baseline tested with 3.8), Git.
-- Managed-block updater apply mode: util-linux `flock` and GNU `mv` supporting
-  `--exchange`, `--no-copy`, and `--update=none-fail` (tested with coreutils 9.12).
-  Older utilities are refused before updater writes; preview does not need these flags.
-- Tests only: Python 3.9+ (3.11+ for TOML validation); setup and the managed-block updater do not need Python.
-- Alacritty: MesloLGS Nerd Font Mono, `libpulse` (`paplay`), and the freedesktop sound theme.
-  The bell uses external `paplay`, not GTK/GStreamer. The config imports its bundled
-  Gruvbox Dark theme relative to the config file and preserves the current 11pt font,
-  10px padding, 95% opacity, blur, and `xterm-256color` compatibility.
+- Core: Bash, GNU coreutils/grep, GNU Stow, Zsh, Alacritty, tmux, and Git.
+  The config uses CSI-u extended keys on tmux versions that support that option.
+- Managed-block updates need util-linux `flock` and atomic rename support on
+  the target filesystem. On Arch the updater uses GNU `mv` with `--exchange`,
+  `--no-copy`, and `--update=none-fail`. On Ubuntu 24.04, it uses Python 3 and
+  Linux `renameat2` because the shipped GNU `mv` lacks those flags. Preview
+  does not need Python or the atomic rename flags.
+- Tests: Python 3.9+ (3.11+ for TOML validation).
+- Alacritty: MesloLGS Nerd Font Mono, `paplay` (`libpulse` on Arch,
+  `pulseaudio-utils` on Ubuntu), and the freedesktop sound theme.
+  The Gruvbox Dark colors are in the main config so that Ubuntu's Alacritty
+  0.13 does not need the newer theme import syntax. If an earlier v3 setup
+  left a dangling link at `~/.config/alacritty/theme/gruvbox-dark.toml`, you can
+  remove that link. Blur depends on compositor support.
 - Git 2.38+ (for `merge.conflictstyle=zdiff3` and `rebase.updateRefs`): `nano`,
   `git-delta`, GnuPG and a configured signing key. The installer
   refuses to write the Git block while `delta` or `nano` is missing (see below).
-- Yazi: `yazi` (included in the opt-in package stage). Its configured openers require
-  `zed` and `lectio` on `PATH`; install those separately. The Markdown opener
+- Yazi: the opt-in package stage installs it on Arch. On Ubuntu, install it
+  separately. Its openers need `zed` and `lectio` on `PATH`. The Markdown opener
   runs `lectio --term` in Yazi's terminal and waits for it to exit. Only
   `yazi.toml` is linked; plugins, themes, and other local files stay outside
   the checkout.
 - The opt-in package stage includes ripgrep (`rg`).
-- Optional Zsh additions: `eza`, `bat`, `yazi`. Existing Oh My Zsh/fzf/zoxide setup is left alone.
+- Optional Zsh additions: `eza`, `bat` (named `batcat` on Ubuntu), and `yazi`.
+  Ubuntu's `fd-find` package provides `fdfind`. The starter skips `fzf` shell
+  integration if the installed version does not support `fzf --zsh`.
+  Existing Oh My Zsh, fzf, and zoxide setup is left alone.
 - tmux plugins: TPM; its declared plugins require tools such as `fzf`,
   `zoxide`, `lazygit`, `wl-clipboard`, and Rust/Cargo for tmux-thumbs.
   Plugin code is not vendored. The opt-in package stage clones TPM, Oh My Zsh,
@@ -82,25 +92,36 @@ Package managers can still prompt to confirm their transactions.
 
 The installer previews the Stow links, then the managed blocks in `~/.zshrc`,
 `~/.gitconfig`, and `~/.gitignore`. With `--packages`, it also previews package
-and plugin installs before any changes.
-Apply then runs the optional package stage, Stow, the Zsh block, and the Git
-blocks, in that order. Preview-only mode runs that package preview once.
+and plugin installs. On Ubuntu without Stow, `install --packages` shows
+the package plan only because it cannot check config links yet.
+`install --apply --packages` installs missing Ubuntu prerequisites first,
+checks for config conflicts, then runs the rest of the package stage before
+linking and updating the Zsh and Git blocks.
 
 The shared Git block sets `delta` as pager and `git add -p` diff filter and
 `nano` as editor; without delta, `git add -p` fails in a colour terminal. So the
 preflight refuses, in preview and apply, when `delta` or `nano` is not on `PATH`,
-before any package, link, or config write. With `--packages` the preflight
-accepts them as pending, and the runner re-checks after the package stage,
+before any link or config write. With `--packages` the preflight accepts them as
+pending, and the runner re-checks after the package stage,
 stopping before linking if they are still missing. If you override the pager and
 editor in the private part of `~/.gitconfig`, pass `--allow-missing-deps` to
 write the block anyway with a warning.
-Stow must already be installed; on a fresh Arch machine, install Stow first (for example, `sudo pacman -S stow`).
-Package installation uses interactive `sudo pacman -S --needed`, not `--noconfirm`
-or AUR helpers. Existing plugin Git checkouts are left untouched; non-checkout
-file/directory collisions and bootstrap destinations inside this checkout stop
-the runner before package installation. Clone diagnostics are suppressed on both
-success and failure to avoid exposing private destination paths; failures report
-only a generic description. The package stage clones Oh My Zsh without running
+
+On Arch, install Stow first with `sudo pacman -S stow`. On Ubuntu, enable
+Universe if needed. Guided setup asks before running `sudo apt-get update`
+and installing any missing prerequisites, `stow` or `python3`. Non-interactive
+setup can do this with `install --apply --packages` or `packages --apply`.
+Config-only commands and previews never install prerequisites.
+
+The package stage uses interactive `sudo pacman -S --needed` on Arch and
+`sudo apt-get install` on Ubuntu. Setup does not add repositories. It refreshes
+APT indexes only if a prerequisite is missing. On Ubuntu, install Yazi,
+lazygit, and MesloLGS Nerd Font Mono separately if you want to use them.
+Setup leaves existing plugin Git checkouts alone. After the prerequisite step,
+the base install stops before installing the remaining packages if a plugin
+destination is already occupied by something other than a Git checkout or
+resolves inside this dotfiles checkout. Setup hides clone diagnostics to avoid
+exposing private destination paths. Failures report only a generic description. The package stage clones Oh My Zsh without running
 its installer. It does not write shell config or change the login shell.
 The `packages` command skips the base installer’s config preflight.
 Neither `install` nor `packages` imports GNOME preferences.
@@ -150,19 +171,23 @@ full tmux theme/status modules are unavailable. TPM loading is skipped when abse
 ## Guided setup
 
 From the repository root, run `bash v3/setup.sh` in a terminal. Install GNU Stow
-first if you plan to link any configs. The prompts default to No, and you can
-pick any of these independently:
+first on Arch if you plan to link configs. On Ubuntu, setup offers to install
+missing prerequisites before showing the config preview. The prompts default
+to No, and you can pick any of these independently:
 
 - Base setup: installs packages and links base configs, including the Herdr TUI.
-- Herdr App and Core: links the desktop config and installs Arch dependencies.
-  It uses an existing `yay` or `paru` to install missing binaries from the AUR.
-  Review the package manager's prompts. Setup does not install an AUR helper.
-- Zed: installs `zed` and `adwaita-fonts` and links the settings and keymap.
+- Herdr App and Core: links the desktop config. On Arch it installs dependencies
+  and uses an existing `yay` or `paru` for missing AUR binaries. On Ubuntu, put
+  `herdr-app` and `herdr-core` on `PATH` first.
+- Zed: links the settings and keymap. On Arch it also installs `zed` and
+  `adwaita-fonts`. On Ubuntu, put `zed` on `PATH` first and install the Adwaita
+  Mono font separately if you want to use the configured font.
 - GNOME: run from a GNOME desktop terminal. Setup saves `/org/gnome/` to a private
   `~/.dotfiles-gnome-before-v3.*` file before importing the preferences. The import
   replaces the shortcut and enabled extension lists, but installs no extensions.
+  On Ubuntu GNOME, skip this unless you want to replace the Ubuntu extension list.
 
-Setup previews config links and asks for confirmation before writing anything.
+Setup previews config links and asks for confirmation before writing configs.
 If Stow reports a conflict, back up and move aside only the named files, then
 rerun setup. It does not overwrite existing app configs or move app state.
 
@@ -322,16 +347,16 @@ bash v3/setup.sh install --backup-dir "$HOME/private-backups" --apply
 
 The installer forwards this option to all three updates. No backup is left beside
 a target when a separate backup directory is selected. Backups contain private
-data; protect the directory and never commit them. Filesystem checks and the
-`mv --no-copy` staging move happen before publication, so a cross-device backup
-destination cannot cause a partially published update.
+data; protect the directory and never commit them. The staging move does not
+copy across filesystems, so an incompatible backup directory fails before
+publication.
 
 Apply runs take a nonblocking `flock` on the parent directory, serializing
 cooperating updater runs for that directory without a persistent lock file. A
 private snapshot is used to construct the update and preserve unmanaged bytes;
-concurrent edits detected before publication are refused. Existing files are
-published with GNU `mv --exchange --no-copy`; missing files use
-`--update=none-fail --no-copy` so a newly appeared target is not overwritten.
+the updater refuses concurrent edits it detects before publication. It swaps
+existing files with the staged update in one atomic operation. For a missing
+file, the atomic rename fails if the target has appeared.
 
 This is not a lock on editors or a transaction for the entire installer. An edit
 in the final comparison/publication window can be detected **after publication**:
@@ -352,9 +377,9 @@ The fragment preserves existing aliases **and functions**. Defaults are added
 only for missing names: `ls` (`eza -lh --group-directories-first --icons=auto`),
 `lt` (`eza --tree --level=2 --long --icons --git`), `cat` (`bat`), `..` (`cd ..`),
 `...` (`cd ../..`), and `....` (`cd ../../..`). The `ls`/`lt` defaults require
-`eza`; `cat` requires `bat`. When Yazi is installed, a `y` function launches it
-with the supplied arguments and changes to its last directory on quit, cleaning
-up its temporary cwd file. Existing `y` aliases/functions are preserved.
+`eza`; `cat` requires `bat` or `batcat`. When Yazi is installed, the `y` function
+passes its arguments to Yazi, changes to Yazi's last directory on quit, and
+removes its temporary cwd file. Existing `y` aliases/functions are preserved.
 The shared fragment does not initialize Oh My Zsh, `fzf`, or `zoxide`.
 
 ## GNOME preferences (separate, opt-in)
@@ -404,8 +429,10 @@ edits and refusal cases; Git rendering with synthetic private identity/overrides
 preview-only setup, bootstrap/config conflict preflights, missing Git-block
 command refusal/override/package-stage re-check with a filtered `PATH`,
 existing-checkout preservation, mock clone diagnostic privacy, and fresh Zsh
-startup with and without optional tools in a temporary home; package linking, bundled Alacritty theme/TOML validation; isolated tmux config loading;
+startup with and without optional tools in a temporary home; package linking,
+Alacritty TOML validation, and isolated tmux config loading;
 Yazi TOML/openers and `y` shell integration; optional Zed linking and unlinking;
 Herdr TOML validation and `herdr config check` against a temporary config home
 when Herdr is installed; and GNOME schema/value checks
-when PyGObject is available. No test installs system packages or clones plugins.
+when PyGObject is available. The distro tests exercise both package plans and
+mock the package managers. No test installs system packages or clones plugins.

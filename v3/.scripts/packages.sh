@@ -6,8 +6,10 @@ source "$SCRIPT_DIR/.scripts/core.sh"
 source "$SCRIPT_DIR/.scripts/tmux.sh"
 source "$SCRIPT_DIR/.scripts/zsh.sh"
 parse_apply "$@"
+select_package_manager
 
 # Package/bootstrap stage only: no linking or modification of .zshrc.
+ensure_ubuntu_prerequisites
 install_core_tools
 install_tmux
 install_zsh

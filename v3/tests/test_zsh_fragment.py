@@ -73,6 +73,12 @@ class ZshFragmentTests(unittest.TestCase):
                     [str(destination)],
                 )
 
+    def test_cat_uses_batcat_when_bat_is_missing(self):
+        batcat = self.bin / "batcat"
+        batcat.write_text('#!/bin/sh\nprintf "batcat:%s\\n" "$@"\n')
+        batcat.chmod(0o700)
+        self.assertEqual(self.run_fragment(after='eval "cat sample.txt"'), ["batcat:sample.txt"])
+
     def test_yazi_changes_directory_forwards_arguments_and_removes_cwd_file(self):
         for name in ("mktemp", "rm"):
             (self.bin / name).symlink_to(shutil.which(name))

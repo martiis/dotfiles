@@ -56,23 +56,34 @@ class ZshUpdaterTests(unittest.TestCase):
             MOCK_TARGET=str(self.path), MOCK_CHANGED=str(self.path.parent / "changed"),
         )
 
-    def mock_mv_publication(self, action, exchange=True):
+    def mock_atomic_move(self, action, operation="exchange"):
         mock = self.path.parent / "bin"
         mock.mkdir()
-        wrapper = mock / "mv"
-        option = "--exchange" if exchange else "--update=none-fail"
+        mv = shutil.which("mv")
+        help_text = subprocess.check_output([mv, "--help"], env=dict(os.environ, LC_ALL="C"))
+        if b"--exchange" in help_text and b"none-fail" in help_text:
+            tool = mv
+            condition = {
+                "exchange": '" $* " == *" --exchange "*',
+                "create": '" $* " == *" --update=none-fail "*',
+                "stage": '$1 == --no-copy',
+            }[operation]
+        else:
+            tool = shutil.which("python3")
+            condition = f'${{3:-}} == {operation}'
+        wrapper = mock / Path(tool).name
         wrapper.write_text(
             '#!/usr/bin/env bash\n'
             'set -euo pipefail\n'
-            f'if [[ " $* " == *" {option} "* ]]; then\n'
+            f'if [[ {condition} ]]; then\n'
             + action + '\n'
             'fi\n'
-            'exec "$MOCK_REAL_MV" "$@"\n'
+            'exec "$MOCK_ATOMIC_MOVE" "$@"\n'
         )
         wrapper.chmod(0o700)
         self.env.update(
             PATH=str(mock) + os.pathsep + os.environ["PATH"],
-            MOCK_REAL_MV=shutil.which("mv"), MOCK_TARGET=str(self.path),
+            MOCK_ATOMIC_MOVE=tool, MOCK_TARGET=str(self.path),
         )
 
     def run_updater(self, *args, target=None, success=True):
@@ -143,7 +154,7 @@ class ZshUpdaterTests(unittest.TestCase):
         edit = self.path.parent / "edit"
         edit.write_bytes(edited)
         self.env["MOCK_EDIT"] = str(edit)
-        self.mock_mv_publication('  cat -- "$MOCK_EDIT" > "$MOCK_TARGET"')
+        self.mock_atomic_move('  cat -- "$MOCK_EDIT" > "$MOCK_TARGET"')
 
         result = self.run_updater("--apply", success=False)
 
@@ -158,7 +169,7 @@ class ZshUpdaterTests(unittest.TestCase):
 
     def test_target_appearing_immediately_before_publication_is_not_clobbered(self):
         self.path.unlink()
-        self.mock_mv_publication('  printf "concurrent creation" > "$MOCK_TARGET"', exchange=False)
+        self.mock_atomic_move('  printf "concurrent creation" > "$MOCK_TARGET"', operation="create")
 
         self.run_updater("--apply", success=False)
 
@@ -186,9 +197,9 @@ class ZshUpdaterTests(unittest.TestCase):
         edit = self.path.parent / "edit"
         edit.write_bytes(edited)
         self.env["MOCK_EDIT"] = str(edit)
-        self.mock_mv_publication(
+        self.mock_atomic_move(
             '  cat -- "$MOCK_EDIT" > "$MOCK_TARGET"\n'
-            '  "$MOCK_REAL_MV" "$@"\n' + action
+            '  "$MOCK_ATOMIC_MOVE" "$@"\n' + action
         )
 
         result = self.run_updater("--apply", success=False)
@@ -208,14 +219,41 @@ class ZshUpdaterTests(unittest.TestCase):
         self.assert_displaced_data_survives_publication_failure('  kill -TERM "$PPID"\n  exit 0')
 
     def test_missing_mv_capability_refuses_without_writes(self):
-        self.mock_mv_publication('  exit 1')
-        wrapper = self.path.parent / "bin" / "mv"
+        mock = self.path.parent / "bin"
+        mock.mkdir()
+        wrapper = mock / "mv"
         wrapper.write_text('#!/usr/bin/env bash\nprintf "unsupported mv\\n"\n')
+        wrapper.chmod(0o700)
+        self.env["PATH"] = str(mock) + os.pathsep + os.environ["PATH"]
         before = set(self.path.parent.iterdir())
 
         result = self.run_updater("--apply", success=False)
 
-        self.assertIn(b"GNU mv with atomic publication and flock are required", result.stderr)
+        self.assertIn(b"Atomic config updates require flock", result.stderr)
+        self.assertEqual(self.path.read_bytes(), self.private)
+        self.assertEqual(set(self.path.parent.iterdir()), before)
+        self.run_updater()
+
+    def test_old_gnu_mv_without_python_refuses_without_writes(self):
+        mock = self.path.parent / "bin"
+        mock.mkdir()
+        (mock / "mv").write_text(
+            '#!/bin/sh\n'
+            'case "$1" in\n'
+            '  --version) echo "mv (GNU coreutils) 9.4" ;;\n'
+            '  --help) echo "Usage: mv SOURCE DEST" ;;\n'
+            '  *) exit 99 ;;\n'
+            'esac\n'
+        )
+        (mock / "python3").write_text("#!/bin/sh\nexit 127\n")
+        for wrapper in mock.iterdir():
+            wrapper.chmod(0o700)
+        self.env["PATH"] = str(mock) + os.pathsep + os.environ["PATH"]
+        before = set(self.path.parent.iterdir())
+
+        result = self.run_updater("--apply", success=False)
+
+        self.assertIn(b"Python 3 with Linux renameat2", result.stderr)
         self.assertEqual(self.path.read_bytes(), self.private)
         self.assertEqual(set(self.path.parent.iterdir()), before)
         self.run_updater()

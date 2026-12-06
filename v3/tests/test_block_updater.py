@@ -1,6 +1,4 @@
-import os
 from pathlib import Path
-import shutil
 import tempfile
 
 import test_zsh_updater as zsh_updater
@@ -84,7 +82,7 @@ class BlockUpdaterTests(zsh_updater.ZshUpdaterTests):
         edit = self.path.parent / "edit"
         edit.write_bytes(edited)
         self.env["MOCK_EDIT"] = str(edit)
-        self.mock_mv_publication('  cat -- "$MOCK_EDIT" > "$MOCK_TARGET"')
+        self.mock_atomic_move('  cat -- "$MOCK_EDIT" > "$MOCK_TARGET"')
         result = self.run_updater("--backup-dir", str(directory), "--apply", success=False)
         self.assertIn(b"Recovery warning:", result.stderr)
         self.assertEqual(self.path.read_bytes(), self.private + b"\n" + self.block)
@@ -123,24 +121,8 @@ class BlockUpdaterTests(zsh_updater.ZshUpdaterTests):
     def test_no_copy_staging_failure_precedes_publication(self):
         directory = self.path.parent / "backups"
         directory.mkdir()
-        mock = self.path.parent / "bin"
-        mock.mkdir()
-        wrapper = mock / "mv"
-        wrapper.write_text(
-            '#!/usr/bin/env bash\n'
-            'if [[ " $* " == *" --exchange "* ]]; then\n'
-            '  : > "$MOCK_PUBLISHED"\n'
-            'elif [[ " $* " == *" --no-copy "* ]]; then\n'
-            '  exit 1\n'
-            'fi\n'
-            'exec "$MOCK_REAL_MV" "$@"\n'
-        )
-        wrapper.chmod(0o700)
-        published = self.path.parent / "published"
-        self.env.update(PATH=str(mock) + os.pathsep + os.environ["PATH"],
-                        MOCK_REAL_MV=shutil.which("mv"), MOCK_PUBLISHED=str(published))
+        self.mock_atomic_move("  exit 1", operation="stage")
         self.run_updater("--backup-dir", str(directory), "--apply", success=False)
-        self.assertFalse(published.exists())
         self.assertEqual(self.path.read_bytes(), self.private)
         saved = list(directory.iterdir())
         self.assertEqual(len(saved), 1)
