@@ -1,81 +1,71 @@
 # Dotfiles
 
-## Start here: v3 on Arch or Ubuntu
-
-On Arch, install GNU Stow first with `sudo pacman -S stow`. On Ubuntu 24.04
-LTS, enable the Universe repository if needed. Setup offers to install
-`stow` and `python3` if either is missing.
-
-From the repository root, run:
+Run this from the repository root to set up v3:
 
 ```sh
 bash v3/setup.sh
 ```
 
-GNOME is optional. On Ubuntu, install Zed or Herdr App and Core separately
-before choosing their configs in guided setup.
+Setup asks what you want, shows a preview, and changes nothing until you
+confirm. Read the [v3 guide](v3/README.md) before your first run.
 
-1. **Choose what you want.** Pick the base setup, Herdr App and Core, Zed, or
-   GNOME preferences. Each is a separate choice. Press Enter to skip.
-2. **Read the preview.** No configs have changed yet. If Stow finds a conflict,
-   back up and move aside only the files it names, then rerun setup.
-3. **Confirm to apply.** The script installs and configures only what you chose.
-   If you chose GNOME, it saves a private backup before replacing your custom
-   shortcuts and enabled extension list.
+## Pick a version
 
-For non-interactive commands, run `bash v3/setup.sh --help`.
+| Version | For | Guide |
+| --- | --- | --- |
+| v3 | Arch Linux or Ubuntu 24.04 LTS, with optional GNOME | [v3/README.md](v3/README.md) |
+| v2 | Omarchy | [v2 below](#v2-omarchy) |
+| v1 | Arch Linux with Hyprland | [v1 below](#v1-arch-linux-with-hyprland) |
 
-## v3 safety notes
+Use one version per machine. Packages from different versions can manage the
+same files.
 
-- **Manual Stow commands need `--no-folding`.** Use it when linking, restowing,
-  or unlinking v3 packages. Otherwise apps can write private state into this
-  checkout. The setup script already supplies it.
-- **Keep private Git settings outside the managed blocks.** Put your identity,
-  signing keys, and overrides after the block in `~/.gitconfig`. The installer
-  updates blocks in `~/.gitconfig` and `~/.gitignore`; it does not link the files.
-- **Backups go beside each target by default.** To use a different directory,
-  pass `--backup-dir DIR` to `bash v3/setup.sh install`. Use an existing,
-  non-symlink directory outside the checkout on the same filesystem.
+## Get the repository
 
-See the [v3 guide](v3/README.md) for requirements, manual linking commands, and
-how to restore backups.
+```sh
+git clone https://github.com/martiis/dotfiles.git
+cd dotfiles
+```
 
-## Use v1 or v2 instead
+Every version links configs with GNU Stow. On Arch, install it with
+`sudo pacman -S stow`. On Ubuntu, v3 setup offers to install it for you.
 
-- **v1:** Arch Linux with Hyprland.
-- **v2:** Omarchy.
+## v2: Omarchy
 
-1. **Open the repository.** If you haven't cloned it yet:
+Packages: `alacritty`, `hyprland`, `omarchy`, `starship`, `tmux`, `waybar`.
 
-   ```sh
-   git clone https://github.com/martiis/dotfiles.git
-   cd dotfiles
-   ```
-
-2. **Install GNU Stow** if it is missing. On Arch, run `sudo pacman -S stow`.
-3. **Preview specific packages.** This example uses v2. For v1, use `-d v1`
-   and package directories such as `hyprland`, `kitty`, and `waybar`.
+1. Preview the packages you want:
 
    ```sh
    stow -d v2 -n -v -t "$HOME" omarchy starship
    ```
 
-4. **Back up and move aside any conflicting files.** Run the same command
-   without `-n` to create the links. Don't link packages from different
-   versions if they manage the same files.
+2. Back up and move aside any file the preview reports as a conflict.
+3. Run the same command without `-n` to create the links.
 
-### Update or remove links
+To restow or unlink later, swap `-n` for `-R` or `-D`. Add `-n` again to
+preview either one.
+
+### v2 scripts
+
+These scripts change files without a preview. Run `install.sh` from inside
+`v2/` because it calls the other scripts by relative path.
+
+- `stow.sh` links `waybar`, `starship`, `alacritty`, `omarchy`, and `hyprland`.
+  It moves conflicting files to timestamped `.bak-*` copies first.
+- `packages.sh` installs packages with `yay --noconfirm` and plugins, then
+  rewrites the `plugins=(...)` line and adds aliases in `~/.zshrc`.
+- `override.sh` adds a `source` line for `override-master.conf` to the end of
+  `~/.config/hypr/hyprland.conf`. It fails if that file is missing.
+- `install.sh` runs `packages.sh`, `stow.sh`, and `override.sh` in that order.
+
+## v1: Arch Linux with Hyprland
+
+Use the same Stow commands as v2, with `-d v1`:
 
 ```sh
-stow -d v2 -R -v -t "$HOME" omarchy starship  # restow
-stow -d v2 -D -v -t "$HOME" omarchy starship  # unlink
+stow -d v1 -n -v -t "$HOME" hyprland kitty waybar
 ```
 
-Add `-n` to preview either command. Use `-t /path/to/home` to target a different
-home directory.
-
-### Link the standard v2 packages together
-
-Run `./v2/stow.sh` only if you want all five packages it selects: `waybar`,
-`starship`, `alacritty`, `omarchy`, and `hyprland`. It targets `~` and replaces
-conflicting files or directories after saving timestamped `.bak-*` copies.
+`v1/stow.sh` links every v1 package and backs up conflicts to `.bak-*` copies.
+Run it only if you want all of them.
