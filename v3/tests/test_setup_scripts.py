@@ -371,10 +371,33 @@ printf 'print -r -- zoxide:loaded\\n'
         self.assertEqual(result.stdout.splitlines(), [b"..='cd ..'"])
         self.assertEqual(result.stderr, b"")
 
+    @unittest.skipUnless(shutil.which("zsh"), "Zsh is required")
+    def test_fresh_shell_adds_local_bin_once_without_reordering_path(self):
+        self.zshrc.unlink()
+        self.run_setup("--apply")
+        local_bin = self.home / ".local/bin"
+        local_bin.mkdir(parents=True)
+        probe = local_bin / "v3-local-path-probe"
+        probe.write_text("#!/bin/sh\nexit 0\n")
+        probe.chmod(0o700)
+        existing = str(self.home / "other bin")
+        command = 'source "$HOME/.zshrc"; print -r -- "$PATH"; command -v v3-local-path-probe'
+        for inherited, expected in (
+            (existing, os.pathsep.join((existing, str(local_bin)))),
+            (os.pathsep.join((str(local_bin), existing)), os.pathsep.join((str(local_bin), existing))),
+        ):
+            with self.subTest(inherited=inherited):
+                env = dict(self.env, ZDOTDIR=str(self.home), PATH=inherited)
+                result = subprocess.run([shutil.which("zsh"), "-di", "-c", command],
+                                        env=env, check=True, capture_output=True,
+                                        text=True, timeout=10)
+                self.assertEqual(result.stdout.splitlines(), [expected, str(probe)])
+
     def test_apply_and_reapply_only_touch_temporary_home(self):
         self.run_setup("--apply")
         self.assertTrue(self.zshrc.read_bytes().startswith(self.original))
         self.assertNotIn(b"oh-my-zsh.sh", self.zshrc.read_bytes())
+        self.assertNotIn(b".local/bin", self.zshrc.read_bytes())
         self.assertEqual(self.zshrc.read_bytes().count(b"# >>> dotfiles v3 >>>"), 1)
         self.assertEqual(
             (self.home / ".config/alacritty/alacritty.toml").resolve(),

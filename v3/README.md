@@ -250,7 +250,9 @@ If `~/.zshrc` is missing, `install.sh --apply` creates it in mode 0600 from the
 [starter](.scripts/zshrc-starter) and adds the marked block that loads the shared
 fragment. The starter loads Oh My Zsh with the bundled Robby Russell theme and
 enables autosuggestions and syntax highlighting if those plugins are installed.
-It also enables `fzf` shell integration and `zoxide` when available. Start it
+It also enables `fzf` shell integration and `zoxide` when available. The starter
+adds `~/.local/bin` at the end of `PATH` if it is missing, so user-installed
+tools are available without taking precedence over earlier entries. Start it
 with `zsh`; the installer never changes the login shell.
 
 If `~/.zshrc` already exists, the installer only adds or refreshes the marked
