@@ -32,13 +32,14 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 usage() {
-  printf '%s\n' 'Usage: update-block.sh --file FILE --block BODYFILE [--position append|prepend] [--backup-dir DIR] [--apply]' \
+  printf '%s\n' 'Usage: update-block.sh --file FILE --block BODYFILE [--position append|prepend] [--initial-file FILE] [--backup-dir DIR] [--apply]' \
     'Default: preview only. --apply writes changes with a private local backup.'
 }
 
 apply=false
 target=''
 body_file=''
+initial_file=''
 position=append
 backup_dir=''
 while (( $# )); do
@@ -50,6 +51,9 @@ while (( $# )); do
     --block)
       (( $# >= 2 )) && [[ -n "$2" ]] || fail 'Expected a body file after --block.'
       body_file=$2; shift 2 ;;
+    --initial-file)
+      (( $# >= 2 )) && [[ -n "$2" ]] || fail 'Expected a file after --initial-file.'
+      initial_file=$2; shift 2 ;;
     --position)
       (( $# >= 2 )) && [[ "$2" == append || "$2" == prepend ]] || fail 'Expected append or prepend after --position.'
       position=$2; shift 2 ;;
@@ -109,13 +113,25 @@ block() {
 # For an apply run, inspect an immutable private snapshot, not the live file.
 # Compare both before publication and against the atomically displaced file.
 name=$(basename -- "$target")
-source_file=$target
+source_file=''
 mode=600
-if [[ "$apply" == true && -f "$target" ]]; then
-  mode=$(stat -c %a -- "$target")
-  snapshot=$(mktemp -- "$parent/$name.v3-update-XXXXXXXX")
-  cat -- "$target" > "$snapshot"
-  source_file=$snapshot
+if [[ -e "$target" || -L "$target" ]]; then
+  [[ ! -L "$target" && -f "$target" ]] || fail 'Target must be a regular file, not a symlink.'
+  initial_file=''
+  source_file=$target
+  if [[ "$apply" == true ]]; then
+    mode=$(stat -c %a -- "$target")
+    snapshot=$(mktemp -- "$parent/$name.v3-update-XXXXXXXX")
+    cat -- "$target" > "$snapshot"
+    source_file=$snapshot
+  fi
+elif [[ -n "$initial_file" ]]; then
+  [[ -f "$initial_file" && -r "$initial_file" ]] || fail 'Initial file must be a readable regular file.'
+  if grep -Eq -- $'^# (>>> dotfiles v3 >>>|<<< dotfiles v3 <<<)\r?$' "$initial_file"; then
+    fail 'Initial file contains a managed marker; no changes made.'
+  else
+    status=$?; (( status == 1 )) || fail 'Cannot inspect the initial file.'
+  fi
 fi
 
 # A body cannot introduce another managed marker pair.
@@ -182,7 +198,11 @@ else
 fi
 
 if [[ "$apply" == false ]]; then
-  printf '%s\n' 'Would add/update the v3 managed block. No files changed; use --apply.'
+  if [[ -n "$initial_file" ]]; then
+    printf '%s\n' 'Would create the file with its starter and v3 managed block. No files changed; use --apply.'
+  else
+    printf '%s\n' 'Would add/update the v3 managed block. No files changed; use --apply.'
+  fi
   exit 0
 fi
 
@@ -194,6 +214,11 @@ fi
 pending=$(mktemp -- "$parent/$name.v3-update-XXXXXXXX")
 {
   if [[ -n "$snapshot" ]]; then head -c "$start" -- "$snapshot"; fi
+  if [[ -s "$initial_file" ]]; then
+    cat -- "$initial_file"
+    last_byte=$(tail -c 1 -- "$initial_file" | od -An -tu1)
+    if [[ "${last_byte//[[:space:]]/}" != 10 ]]; then printf '\n'; fi
+  fi
   if [[ "$needs_newline" == true ]]; then printf '\n'; fi
   block
   if [[ -n "$snapshot" ]]; then tail -c "+$((end + 1))" -- "$snapshot"; fi

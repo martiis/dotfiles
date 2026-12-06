@@ -321,9 +321,60 @@ printf 'Clone diagnostic: %s\\n' "$target" >&2
         self.assertFalse((self.home / ".tmux.conf").exists())
         self.assertEqual(self.zshrc.read_bytes(), self.original)
 
+    def test_fresh_home_gets_starter_only_on_apply(self):
+        self.zshrc.unlink()
+        preview = self.run_setup("--packages")
+        self.assertIn(b"Would create the file with its starter", preview.stdout)
+        self.assertFalse(self.zshrc.exists())
+
+        self.mock_package_install()
+        self.mock_clone(success=True)
+        self.run_setup("--apply", "--packages", external=True)
+        starter = (V3 / ".scripts/zshrc-starter").read_bytes()
+        installed = self.zshrc.read_bytes()
+        self.assertTrue(installed.startswith(starter + b"# >>> dotfiles v3 >>>\n"))
+        self.assertEqual(self.zshrc.stat().st_mode & 0o777, 0o600)
+
+        self.log.unlink()
+        self.run_setup("--apply")
+        self.assertEqual(self.zshrc.read_bytes(), installed)
+        self.assertEqual(list(self.home.glob(".zshrc.v3-backup-*")), [])
+
+    @unittest.skipUnless(shutil.which("zsh"), "Zsh is required")
+    def test_fresh_shell_loads_only_installed_integrations(self):
+        self.zshrc.unlink()
+        self.run_setup("--apply")
+        config = self.home / ".oh-my-zsh"
+        plugin = config / "custom/plugins/zsh-autosuggestions"
+        plugin.mkdir(parents=True)
+        (plugin / "zsh-autosuggestions.plugin.zsh").touch()
+        (config / "oh-my-zsh.sh").write_text('print -r -- "omz:${(j:,:)plugins}"\n')
+        self.mock_command("fzf", """[[ "$*" == --zsh ]] || exit 1
+printf 'print -r -- fzf:loaded\\n'
+""")
+        self.mock_command("zoxide", """[[ "$*" == 'init zsh' ]] || exit 1
+printf 'print -r -- zoxide:loaded\\n'
+""")
+        env = dict(self.env, ZDOTDIR=str(self.home))
+        zsh = shutil.which("zsh")
+        result = subprocess.run([zsh, "-di", "-c", "alias .."], env=env,
+                                check=True, capture_output=True, timeout=10)
+        self.assertEqual(result.stdout.splitlines(), [
+            b"omz:zsh-autosuggestions", b"fzf:loaded", b"zoxide:loaded", b"..='cd ..'",
+        ])
+
+        # Use an empty PATH to test startup without any optional executables.
+        (config / "oh-my-zsh.sh").unlink()
+        env["PATH"] = str(self.home / "empty-path")
+        result = subprocess.run([zsh, "-di", "-c", "alias .."], env=env,
+                                check=True, capture_output=True, timeout=10)
+        self.assertEqual(result.stdout.splitlines(), [b"..='cd ..'"])
+        self.assertEqual(result.stderr, b"")
+
     def test_apply_and_reapply_only_touch_temporary_home(self):
         self.run_setup("--apply")
         self.assertTrue(self.zshrc.read_bytes().startswith(self.original))
+        self.assertNotIn(b"oh-my-zsh.sh", self.zshrc.read_bytes())
         self.assertEqual(self.zshrc.read_bytes().count(b"# >>> dotfiles v3 >>>"), 1)
         self.assertEqual(
             (self.home / ".config/alacritty/alacritty.toml").resolve(),

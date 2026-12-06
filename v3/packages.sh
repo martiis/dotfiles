@@ -12,4 +12,4 @@ install_core_tools
 install_tmux
 install_zsh
 install_zsh_plugins
-info 'Oh My Zsh/plugin loading and the default login shell remain under your control.'
+info 'The package stage does not change Zsh startup or the default login shell.'

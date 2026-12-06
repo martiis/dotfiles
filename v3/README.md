@@ -9,7 +9,7 @@ Nothing here is applied automatically.
 | Directory | Purpose |
 | --- | --- |
 | `alacritty/` | Stow package: Gruvbox Dark, Meslo font, audio bell, XDG terminal preferences |
-| `zsh/` | Stow package: portable additions in `~/.config/zsh/v3.zsh`; **no copy of .zshrc** |
+| `zsh/` | Stow package: portable additions in `~/.config/zsh/v3.zsh`; no copy of a personal `.zshrc` |
 | `tmux/` | Stow package: current layout, bindings, plugin declarations, RAM/rename helpers |
 | `herdr/` | Stow package: `config.toml` only — tmux-style Ctrl+s bindings, Gruvbox, lazygit popup |
 | `yazi/` | Stow package: Zed editor and Lectio TUI for Markdown; no plugins or state |
@@ -68,7 +68,7 @@ not install applications or plugins. Explicit `--apply --packages` (or
 ## Bash setup scripts
 
 Inspired by v2's entry point and shared helpers, but preview-first and without
-config deletion, plugin-list replacement, downloaded installer execution, or
+config deletion, replacement of an existing plugin list, downloaded installer execution, or
 an automatic login-shell change. All scripts resolve their own directory.
 
 ```sh
@@ -104,9 +104,9 @@ or AUR helpers. Existing plugin Git checkouts are left untouched; non-checkout
 file/directory collisions and bootstrap destinations inside this checkout stop
 the runner before package installation. Clone diagnostics are suppressed on both
 success and failure to avoid exposing private destination paths; failures report
-only a generic description. Oh My Zsh is cloned, not auto-configured: its loading,
-plugin list, and the login shell stay under your control. The standalone
-`packages.sh --apply` stage is not the runner's all-stage preflight.
+only a generic description. The package stage clones Oh My Zsh without running
+its installer. It does not write shell config or change the login shell.
+The standalone `packages.sh --apply` stage is not the runner's all-stage preflight.
 GNOME preferences remain a separate manual step; package bootstrap never applies them.
 
 The selected enabled-extension IDs are:
@@ -207,11 +207,22 @@ bash v3/.scripts/update-block.sh --file "$HOME/.gitignore" --block v3/git/gitign
 These manual commands skip the installer's `delta`/`nano` check; install
 `git-delta` and `nano` first or override the pager/editor privately.
 
-## Update the existing Zsh startup file
+## Set up the Zsh startup file
 
-This does **not** replace or copy `~/.zshrc`. It adds one marked source block at
-the end, pointing to the portable fragment linked by the `zsh` package.
-All bytes outside an existing managed block are preserved, including private settings.
+If `~/.zshrc` is missing, `install.sh --apply` creates it in mode 0600 from the
+[starter](.scripts/zshrc-starter) and adds the marked block that loads the shared
+fragment. The starter loads Oh My Zsh with the bundled Robby Russell theme and
+enables autosuggestions and syntax highlighting if those plugins are installed.
+It also enables `fzf` shell integration and `zoxide` when available. Start it
+with `zsh`; the installer never changes the login shell.
+
+If `~/.zshrc` already exists, the installer only adds or refreshes the marked
+block that loads the shared fragment. It preserves all existing bytes outside
+the block. It does not copy your existing config into the checkout or change
+how it loads Oh My Zsh, `fzf`, or `zoxide`.
+
+The standalone updater writes just the marked block. Pass `--starter` to use
+the same starter as the installer when the file is missing.
 
 ```sh
 bash v3/.scripts/update-zshrc.sh          # preview; no writes
@@ -227,9 +238,10 @@ inside this checkout are refused. Backups contain private data: never commit the
 
 ### Generic updater and backup placement
 
-`update-zshrc.sh` remains a compatible wrapper with `--file`, `--apply`, and
-`--backup-dir`. It uses the unchanged Zsh source block with append positioning.
-The Bash-only generic interface is:
+`update-zshrc.sh` uses the Zsh source block with append positioning. Its optional
+`--starter` flag passes the bundled starter to the generic updater as
+`--initial-file FILE`. The generic updater uses those bytes before the marked
+block only when the target does not exist. The Bash-only default is:
 
 ```sh
 bash v3/.scripts/update-block.sh --file TARGET --block BODYFILE \
@@ -287,7 +299,7 @@ only for missing names: `ls` (`eza -lh --group-directories-first --icons=auto`),
 `eza`; `cat` requires `bat`. When Yazi is installed, a `y` function launches it
 with the supplied arguments and changes to its last directory on quit, cleaning
 up its temporary cwd file. Existing `y` aliases/functions are preserved.
-No Oh My Zsh, fzf, or zoxide reinitialization occurs.
+The shared fragment does not initialize Oh My Zsh, `fzf`, or `zoxide`.
 
 ## GNOME preferences (separate, opt-in)
 
@@ -334,8 +346,8 @@ backup placement and permissions, cross-device refusal, idempotency, concurrent
 edits and refusal cases; Git rendering with synthetic private identity/overrides;
 preview-only setup, bootstrap/config conflict preflights, missing Git-block
 command refusal/override/package-stage re-check with a filtered `PATH`,
-existing-checkout preservation and mock clone diagnostic privacy in a temporary
-home; package linking, bundled Alacritty theme/TOML validation; isolated tmux config loading;
+existing-checkout preservation, mock clone diagnostic privacy, and fresh Zsh
+startup with and without optional tools in a temporary home; package linking, bundled Alacritty theme/TOML validation; isolated tmux config loading;
 Yazi TOML/openers and `y` shell integration; optional Zed linking and unlinking;
 Herdr TOML validation and `herdr config check` against a temporary config home
 when Herdr is installed; and GNOME schema/value checks

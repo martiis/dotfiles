@@ -1,0 +1,23 @@
+# Load Oh My Zsh and any installed plugins.
+export ZSH="$HOME/.oh-my-zsh"
+if [[ -r "$ZSH/oh-my-zsh.sh" ]]; then
+  ZSH_THEME=robbyrussell
+  zstyle ':omz:update' mode disabled
+  plugins=()
+  for v3_plugin in zsh-autosuggestions zsh-syntax-highlighting; do
+    if [[ -r "${ZSH_CUSTOM:-$ZSH/custom}/plugins/$v3_plugin/$v3_plugin.plugin.zsh" ]]; then
+      plugins+=("$v3_plugin")
+    fi
+  done
+  unset v3_plugin
+  source "$ZSH/oh-my-zsh.sh"
+fi
+
+# Skip missing tools and fzf versions without shell integration.
+if (( $+commands[fzf] )) && v3_init="$(fzf --zsh 2>/dev/null)"; then
+  eval "$v3_init"
+fi
+if (( $+commands[zoxide] )) && v3_init="$(zoxide init zsh)"; then
+  eval "$v3_init"
+fi
+unset v3_init
