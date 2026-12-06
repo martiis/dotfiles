@@ -21,7 +21,7 @@ class PackageTests(unittest.TestCase):
             target = Path(directory)
             env = dict(os.environ, HOME=directory)
             command = ["stow", "--no-folding", "-d", str(V3), "-t", str(target)]
-            packages = ["alacritty", "zsh", "tmux", "herdr", "yazi"]
+            packages = ["alacritty", "zsh", "tmux", "herdr-tui", "yazi"]
             subprocess.run(command + packages, env=env, check=True, capture_output=True)
             expected = {
                 ".config/alacritty/alacritty.toml": "alacritty",
@@ -31,7 +31,7 @@ class PackageTests(unittest.TestCase):
                 ".tmux.conf": "tmux",
                 ".tmux/scripts/rename-window.sh": "tmux",
                 ".tmux/scripts/ram_progress.sh": "tmux",
-                ".config/herdr/config.toml": "herdr",
+                ".config/herdr/config.toml": "herdr-tui",
                 ".config/yazi/yazi.toml": "yazi",
             }
             for relative, package in expected.items():
@@ -62,12 +62,12 @@ class PackageTests(unittest.TestCase):
 
     @unittest.skipIf(tomllib is None, "Python 3.11+ is required for TOML validation")
     def test_herdr_config_keeps_tmux_prefix_and_skips_onboarding(self):
-        config = tomllib.loads((V3 / "herdr/.config/herdr/config.toml").read_text())
+        config = tomllib.loads((V3 / "herdr-tui/.config/herdr/config.toml").read_text())
         self.assertIs(config["onboarding"], False)
         self.assertEqual(config["keys"]["prefix"], "ctrl+s")
         self.assertEqual(config["theme"]["name"], "gruvbox")
         self.assertEqual(config["keys"]["command"][0]["command"], "lazygit")
-        self.assertEqual(sorted(p.name for p in (V3 / "herdr/.config/herdr").iterdir()),
+        self.assertEqual(sorted(p.name for p in (V3 / "herdr-tui/.config/herdr").iterdir()),
                          ["config.toml"])
 
     @unittest.skipIf(tomllib is None, "Python 3.11+ is required for TOML validation")
@@ -149,7 +149,7 @@ class PackageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             config_home = Path(directory)
             (config_home / "herdr").mkdir()
-            shutil.copy(V3 / "herdr/.config/herdr/config.toml", config_home / "herdr")
+            shutil.copy(V3 / "herdr-tui/.config/herdr/config.toml", config_home / "herdr")
             env = dict(os.environ, HOME=directory, XDG_CONFIG_HOME=directory)
             result = subprocess.run(["herdr", "config", "check"], env=env,
                                     capture_output=True, text=True, timeout=10)

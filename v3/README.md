@@ -65,7 +65,7 @@ Setup never overwrites an existing config and never moves app state.
 | `alacritty/` | Gruvbox Dark, Meslo font, audio bell, XDG terminal lists |
 | `zsh/` | Shared `~/.config/zsh/v3.zsh`. Your `.zshrc` stays private |
 | `tmux/` | Layout, key bindings, plugin list, RAM and window-rename helpers |
-| `herdr/` | Herdr TUI: Ctrl+s bindings, Gruvbox, lazygit popup |
+| `herdr-tui/` | Herdr TUI: Ctrl+s bindings, Gruvbox, lazygit popup |
 | `yazi/` | Opens files in Zed and Markdown in Lectio |
 | `herdr-app/` | Optional. Herdr App keymap, Gruvbox theme, Pi sidebar |
 | `zed/` | Optional. Zed settings and keymap |
@@ -126,8 +126,8 @@ Other bindings:
   command palette. Ctrl+s then `?` shows help.
 - Zed: Ctrl+Alt+O opens a recent project.
 
-The full lists are in `tmux/.tmux.conf`, `herdr/.config/herdr/config.toml`, and
-`herdr-app/.config/herdr-app/keys.json`.
+The full lists are in `tmux/.tmux.conf`,
+`herdr-tui/.config/herdr/config.toml`, and `herdr-app/.config/herdr-app/keys.json`.
 
 ## Rules for manual Stow commands
 
@@ -207,12 +207,16 @@ Run from the repository root. This links the base configs only. GNOME and the
 Zsh and Git blocks are separate steps.
 
 ```sh
-stow --no-folding -d v3 -n -v -t "$HOME" alacritty zsh tmux herdr yazi  # preview
-stow --no-folding -d v3 -v -t "$HOME" alacritty zsh tmux herdr yazi     # apply
+stow --no-folding -d v3 -n -v -t "$HOME" alacritty zsh tmux herdr-tui yazi  # preview
+stow --no-folding -d v3 -v -t "$HOME" alacritty zsh tmux herdr-tui yazi     # apply
 ```
 
 Existing Alacritty, XDG terminal, tmux, Herdr, and Yazi files may conflict.
 Follow the [Stow rules](#rules-for-manual-stow-commands) before you apply.
+
+If you linked the old `herdr` package from this checkout, preview and apply
+with `herdr-tui` alone to replace the old symlink. Herdr still reads
+`~/.config/herdr/config.toml`.
 
 Then set up tmux plugins:
 
@@ -384,7 +388,7 @@ contain. Keep backups private because they can hold machine-specific data.
 1. Unlink the configs you linked:
 
    ```sh
-   stow --no-folding -d v3 -D -v -t "$HOME" alacritty zsh tmux herdr yazi
+   stow --no-folding -d v3 -D -v -t "$HOME" alacritty zsh tmux herdr-tui yazi
    stow --no-folding -d v3 -D -v -t "$HOME" herdr-app zed  # if you linked them
    ```
 
