@@ -1,0 +1,130 @@
+import os
+from pathlib import Path
+import pty
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+V3 = Path(__file__).resolve().parents[1]
+
+
+@unittest.skipUnless(shutil.which("stow"), "GNU Stow is required")
+class GuidedSetupTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        self.home = root / "home"
+        self.home.mkdir()
+        self.bin = root / "bin"
+        self.bin.mkdir()
+        self.log = root / "calls"
+        self.gnome_input = root / "gnome-input"
+        self.bash = shutil.which("bash")
+        for name in ("bash", "dirname", "stow", "mktemp", "rm", "cat", "perl"):
+            if executable := shutil.which(name):
+                (self.bin / name).symlink_to(executable)
+        self.env = {
+            "HOME": str(self.home),
+            "PATH": str(self.bin),
+            "MOCK_LOG": str(self.log),
+            "GNOME_INPUT": str(self.gnome_input),
+            "DBUS_SESSION_BUS_ADDRESS": "unix:path=/mock-bus",
+        }
+        self.mock("pacman", "exit 99")
+        self.mock("sudo", 'printf "sudo:%s\\n" "$*" >> "$MOCK_LOG"')
+        self.mock("yay", 'printf "yay:%s\\n" "$*" >> "$MOCK_LOG"')
+        self.mock("dconf", '''printf 'dconf:%s\n' "$*" >> "$MOCK_LOG"
+case "$1" in
+  dump) printf '[desktop/interface]\nclock-show-date=false\n' ;;
+  load) cat > "$GNOME_INPUT" ;;
+  *) exit 99 ;;
+esac''')
+
+    def mock(self, name, body):
+        path = self.bin / name
+        path.write_text(f"#!{self.bash}\nset -eu\n{body}\n")
+        path.chmod(0o700)
+
+    def run_setup(self, answers=None, success=True):
+        if answers is None:
+            input_fd = subprocess.DEVNULL
+        else:
+            master, input_fd = pty.openpty()
+            self.addCleanup(os.close, master)
+            self.addCleanup(os.close, input_fd)
+            os.write(master, answers.encode())
+        result = subprocess.run(
+            [self.bash, str(V3 / "setup.sh")], stdin=input_fd,
+            env=self.env, cwd=V3.parent, text=True, capture_output=True, timeout=10,
+        )
+        self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)
+        return result.stdout + result.stderr
+
+    def assert_no_changes(self):
+        self.assertFalse(self.log.exists())
+        self.assertEqual(list(self.home.iterdir()), [])
+
+    def test_requires_terminal(self):
+        self.assertIn("needs a terminal", self.run_setup(success=False))
+        self.assert_no_changes()
+
+    def test_enter_skips_everything(self):
+        self.assertIn("Nothing selected", self.run_setup("\n\n\n\n"))
+        self.assert_no_changes()
+
+    def test_no_at_final_confirmation_does_not_apply(self):
+        self.assertIn("Setup cancelled", self.run_setup("n\nn\ny\ny\n\n"))
+        self.assert_no_changes()
+
+    def test_stow_conflict_stops_all_selected_steps(self):
+        settings = self.home / ".config/zed/settings.json"
+        settings.parent.mkdir(parents=True)
+        settings.write_text("keep this")
+        output = self.run_setup("n\nn\ny\ny\ny\n", success=False)
+        self.assertIn("Config conflicts found", output)
+        self.assertEqual(settings.read_text(), "keep this")
+        self.assertFalse(self.log.exists())
+
+    @unittest.skipIf(os.geteuid() == 0, "AUR installs require a regular user")
+    def test_apps_install_and_link_without_applying_base(self):
+        self.run_setup("n\ny\ny\nn\ny\n")
+        self.assertEqual(self.log.read_text().splitlines(), [
+            "sudo:pacman -S --needed lazygit ttf-meslo-nerd zed adwaita-fonts",
+            "yay:-S --needed herdr-app-bin herdr-core-bin",
+        ])
+        self.assertTrue((self.home / ".config/herdr-app/settings.json").is_symlink())
+        self.assertTrue((self.home / ".config/zed/settings.json").is_symlink())
+        self.assertFalse((self.home / ".config/herdr").exists())
+        self.assertFalse((self.home / ".zshrc").exists())
+
+    def test_existing_herdr_binaries_do_not_require_aur_helper(self):
+        (self.bin / "yay").unlink()
+        for command in ("herdr-app", "herdr-core"):
+            self.mock(command, "exit 99")
+        self.run_setup("n\ny\nn\nn\ny\n")
+        self.assertEqual(self.log.read_text(), "sudo:pacman -S --needed lazygit ttf-meslo-nerd\n")
+        self.assertTrue((self.home / ".config/herdr-app/settings.json").is_symlink())
+        self.assertFalse((self.home / ".config/zed").exists())
+
+    def test_package_failure_stops_before_linking(self):
+        self.mock("sudo", "exit 99")
+        self.run_setup("n\nn\ny\nn\ny\n", success=False)
+        self.assert_no_changes()
+
+    def test_gnome_backups_are_private_and_precede_import(self):
+        self.run_setup("n\nn\nn\ny\ny\n")
+        self.assertEqual(self.log.read_text().splitlines(), [
+            "dconf:dump /org/gnome/", "dconf:load /",
+        ])
+        backup, = self.home.glob(".dotfiles-gnome-before-v3.*")
+        self.assertEqual(backup.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(backup.read_text(), "[desktop/interface]\nclock-show-date=false\n")
+        self.assertEqual(self.gnome_input.read_bytes(), (V3 / "gnome/settings.ini").read_bytes())
+
+    def test_gnome_backup_failure_prevents_import(self):
+        self.mock("dconf", 'printf "dconf:%s\\n" "$*" >> "$MOCK_LOG"\nexit 99')
+        self.run_setup("n\nn\nn\ny\ny\n", success=False)
+        self.assertEqual(self.log.read_text(), "dconf:dump /org/gnome/\n")
+        self.assertEqual(list(self.home.iterdir()), [])

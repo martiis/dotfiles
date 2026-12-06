@@ -75,9 +75,10 @@ printf 'Clone output: %s\\n' "$target"
 printf 'Clone diagnostic: %s\\n' "$target" >&2
 ''' + ('mkdir -p -- "$target/.git"\n' if success else 'exit 1\n'))
 
-    def run_setup(self, *args, script="install.sh", success=True, external=False):
+    def run_setup(self, *args, command="install", success=True, external=False):
+        entrypoint = V3.relative_to(V3.parent.parent) / "setup.sh"
         result = subprocess.run(
-            ["bash", str(V3.relative_to(V3.parent.parent) / script), *args],
+            ["bash", str(entrypoint), command, *args],
             cwd=V3.parent.parent, env=self.env, capture_output=True, timeout=15,
         )
         output = result.stdout + result.stderr
@@ -89,9 +90,9 @@ printf 'Clone diagnostic: %s\\n' "$target" >&2
         return result
 
     def test_relative_stage_previews_with_cdpath_do_not_write(self):
-        for script in ("packages.sh", "stow.sh"):
-            with self.subTest(script=script):
-                self.run_setup(script=script)
+        for command in ("packages", "stow"):
+            with self.subTest(command=command):
+                self.run_setup(command=command)
                 self.assertEqual(self.zshrc.read_bytes(), self.original)
                 self.assertEqual(set(self.home.iterdir()), {self.zshrc})
 
@@ -200,18 +201,20 @@ printf 'Clone diagnostic: %s\\n' "$target" >&2
 
     def test_invalid_arguments_do_not_write_or_install(self):
         cases = (
-            ("install.sh", ("--apply", "--unknown")),
-            ("install.sh", ("--backup-dir",)),
-            ("install.sh", ("--packages", "private-argument")),
-            ("packages.sh", ("--apply", "--extra")),
-            ("packages.sh", ("--packages",)),
-            ("stow.sh", ("--apply", "--extra")),
-            (".scripts/update-zshrc.sh", ("--apply", "--unknown")),
-            (".scripts/update-zshrc.sh", ("--file",)),
+            ("install", ("--apply", "--unknown")),
+            ("install", ("--backup-dir",)),
+            ("install", ("--packages", "private-argument")),
+            ("packages", ("--apply", "--extra")),
+            ("packages", ("--packages",)),
+            ("stow", ("--apply", "--extra")),
+            ("update-zshrc", ("--apply", "--unknown")),
+            ("update-zshrc", ("--file",)),
+            ("update-block", ("--apply", "--unknown")),
+            ("unknown", ("--apply",)),
         )
-        for script, args in cases:
-            with self.subTest(script=script, args=args):
-                self.run_setup(*args, script=script, success=False)
+        for command, args in cases:
+            with self.subTest(command=command, args=args):
+                self.run_setup(*args, command=command, success=False)
                 self.assertEqual(self.zshrc.read_bytes(), self.original)
                 self.assertEqual(set(self.home.iterdir()), {self.zshrc})
 
@@ -229,7 +232,7 @@ printf 'Clone diagnostic: %s\\n' "$target" >&2
         before = {path: path.read_bytes() for path in self.home.rglob("*") if path.is_file()}
         entries = set(self.home.rglob("*"))
         self.mock_package_install()
-        self.run_setup("--apply", script="packages.sh", external=True)
+        self.run_setup("--apply", command="packages", external=True)
         self.assertEqual(set(self.home.rglob("*")), entries)
         self.assertEqual(
             {path: path.read_bytes() for path in self.home.rglob("*") if path.is_file()}, before,

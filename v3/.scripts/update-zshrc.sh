@@ -16,7 +16,7 @@ while (( $# )); do
       fi
       args+=("$1" "$2"); shift 2 ;;
     --help|-h)
-      printf '%s\n' 'Usage: update-zshrc.sh [--file FILE] [--backup-dir DIR] [--starter] [--apply]' \
+      printf '%s\n' 'Usage: bash v3/setup.sh update-zshrc [--file FILE] [--backup-dir DIR] [--starter] [--apply]' \
         'Default: preview only. --apply writes changes with a private backup.'
       exit 0 ;;
     *) printf '%s\n' 'Unknown argument. Use --help.' >&3; exit 1 ;;

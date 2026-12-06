@@ -17,9 +17,8 @@ Nothing here is applied automatically.
 | `zed/` | Optional Stow package: editor settings and keymap only; link separately |
 | `git/` | Non-stowed templates for managed blocks in private `~/.gitconfig` and `~/.gitignore` |
 | `gnome/` | Selected dconf preferences and shortcuts; **not a Stow package** |
-| `install.sh` | Preview-first entry point for linking and Zsh/Git managed blocks |
-| `packages.sh`, `stow.sh` | Separate package/bootstrap and linking stages |
-| `.scripts/` | Shared Bash helpers for core tools, Zsh, and tmux; generic managed-block updater and compatible .zshrc wrapper |
+| `setup.sh` | Guided setup and non-interactive commands |
+| `.scripts/` | Internal helpers for packages, linking, and config updates |
 | `examples/` | Private-override templates; **not Stow packages** |
 | `tests/` | Tests using temporary files and an isolated tmux server |
 
@@ -31,7 +30,7 @@ No wallpaper, avatar, application history, or full dconf dump is included.
 
 Install only what you use. Nothing installs automatically: linking alone does
 not install applications or plugins. Explicit `--apply --packages` (or
-`packages.sh --apply`) opts into Arch package installation and plugin bootstrap.
+`bash v3/setup.sh packages --apply`) opts into Arch packages and plugin clones.
 
 - Core: Bash, GNU coreutils/grep, GNU Stow, Zsh, Alacritty, tmux (baseline tested with 3.8), Git.
 - Managed-block updater apply mode: util-linux `flock` and GNU `mv` supporting
@@ -66,28 +65,24 @@ not install applications or plugins. Explicit `--apply --packages` (or
 - GNOME: `dconf` and Alacritty; the default terminal and terminal shortcut use Alacritty.
 - GNOME schema validation tests: Arch's `python-gobject`.
 
-## Bash setup scripts
+## Non-interactive setup
 
-Inspired by v2's entry point and shared helpers, but preview-first and without
-config deletion, replacement of an existing plugin list, downloaded installer execution, or
-an automatic login-shell change. All scripts resolve their own directory.
-
-```sh
-bash v3/packages.sh                    # preview Arch packages and plugin clones
-bash v3/install.sh                     # preflight linking and all Zsh/Git blocks
-bash v3/install.sh --packages          # also preview package/bootstrap steps
-```
-
-After the manual backup/conflict resolution and review of private Git settings below:
+Start with `bash v3/setup.sh` for [guided setup](#guided-setup). To preview the
+base setup without prompts, use one of these commands:
 
 ```sh
-bash v3/install.sh --apply             # link packages and update the Zsh/Git blocks
-bash v3/install.sh --apply --packages  # also install Arch packages/clone plugins
+bash v3/setup.sh install             # preview links and Zsh/Git blocks
+bash v3/setup.sh install --packages  # also preview package and plugin installs
+bash v3/setup.sh packages            # preview only packages and plugins
+bash v3/setup.sh stow                # preview only the base config links
 ```
 
-The runner previews Stow (Alacritty, Zsh, tmux, Herdr, Yazi), the Zsh block, the Git config
-block, and the Git ignore block, in that order. When `--packages` is selected it also runs
-`packages.sh` in preview mode before any package/bootstrap or config writes.
+Review the preview and resolve any config conflicts before adding `--apply`.
+Package managers can still prompt to confirm their transactions.
+
+The installer previews the Stow links, then the managed blocks in `~/.zshrc`,
+`~/.gitconfig`, and `~/.gitignore`. With `--packages`, it also previews package
+and plugin installs before any changes.
 Apply then runs the optional package stage, Stow, the Zsh block, and the Git
 blocks, in that order. Preview-only mode runs that package preview once.
 
@@ -107,8 +102,8 @@ the runner before package installation. Clone diagnostics are suppressed on both
 success and failure to avoid exposing private destination paths; failures report
 only a generic description. The package stage clones Oh My Zsh without running
 its installer. It does not write shell config or change the login shell.
-The standalone `packages.sh --apply` stage is not the runner's all-stage preflight.
-GNOME preferences remain a separate manual step; package bootstrap never applies them.
+The `packages` command skips the base installer’s config preflight.
+Neither `install` nor `packages` imports GNOME preferences.
 
 The selected enabled-extension IDs are:
 - `focus-changer@heartmire`
@@ -152,9 +147,29 @@ Then use prefix + I to install the declared tmux plugins (the prefix here is
 Ctrl+s). Those plugins are not installed by the package stage. Without them the
 full tmux theme/status modules are unavailable. TPM loading is skipped when absent.
 
+## Guided setup
+
+From the repository root, run `bash v3/setup.sh` in a terminal. Install GNU Stow
+first if you plan to link any configs. The prompts default to No, and you can
+pick any of these independently:
+
+- Base setup: installs packages and links base configs, including the Herdr TUI.
+- Herdr App and Core: links the desktop config and installs Arch dependencies.
+  It uses an existing `yay` or `paru` to install missing binaries from the AUR.
+  Review the package manager's prompts. Setup does not install an AUR helper.
+- Zed: installs `zed` and `adwaita-fonts` and links the settings and keymap.
+- GNOME: run from a GNOME desktop terminal. Setup saves `/org/gnome/` to a private
+  `~/.dotfiles-gnome-before-v3.*` file before importing the preferences. The import
+  replaces the shortcut and enabled extension lists, but installs no extensions.
+
+Setup previews config links and asks for confirmation before writing anything.
+If Stow reports a conflict, back up and move aside only the named files, then
+rerun setup. It does not overwrite existing app configs or move app state.
+
 ## Optional Herdr App
 
-Herdr App is separate from the TUI. Install Herdr App and Herdr Core yourself.
+Herdr App is separate from the TUI. Use guided setup, or install Herdr App and
+Herdr Core yourself and link the config separately.
 This package was checked with App 0.1.18. The keymap uses Ctrl+s as a prefix;
 Ctrl+s followed by g opens a lazygit tab. The terminal font uses MesloLGS Nerd Font.
 
@@ -190,7 +205,7 @@ See the upstream [Apache 2.0 license](licenses/herdr-app/LICENSE).
 
 ## Optional Zed settings
 
-The v3 installer does not install Zed or link its configuration. On Arch,
+Use guided setup to install Zed and link its config. To do it manually on Arch,
 install `zed` and `adwaita-fonts` for the configured Adwaita Mono font.
 From the repository root:
 
@@ -236,8 +251,10 @@ the markers rather than relying on edits within them.
 To update only Git, from the repository root:
 
 ```sh
-bash v3/.scripts/update-block.sh --file "$HOME/.gitconfig" --block v3/git/gitconfig --position prepend
-bash v3/.scripts/update-block.sh --file "$HOME/.gitignore" --block v3/git/gitignore --position prepend
+bash v3/setup.sh update-block --file "$HOME/.gitconfig" \
+  --block v3/git/gitconfig --position prepend
+bash v3/setup.sh update-block --file "$HOME/.gitignore" \
+  --block v3/git/gitignore --position prepend
 # Add --apply to each command after reviewing the previews.
 ```
 
@@ -246,9 +263,9 @@ These manual commands skip the installer's `delta`/`nano` check; install
 
 ## Set up the Zsh startup file
 
-If `~/.zshrc` is missing, `install.sh --apply` creates it in mode 0600 from the
-[starter](.scripts/zshrc-starter) and adds the marked block that loads the shared
-fragment. The starter loads Oh My Zsh with the bundled Robby Russell theme and
+If `~/.zshrc` is missing, `bash v3/setup.sh install --apply` creates it in mode
+0600 from the [starter](.scripts/zshrc-starter) and adds the block that loads
+the shared fragment. The starter loads Oh My Zsh with the Robby Russell theme and
 enables autosuggestions and syntax highlighting if those plugins are installed.
 It also enables `fzf` shell integration and `zoxide` when available. The starter
 adds `~/.local/bin` at the end of `PATH` if it is missing, so user-installed
@@ -264,8 +281,8 @@ The standalone updater writes just the marked block. Pass `--starter` to use
 the same starter as the installer when the file is missing.
 
 ```sh
-bash v3/.scripts/update-zshrc.sh          # preview; no writes
-bash v3/.scripts/update-zshrc.sh --apply  # explicit opt-in
+bash v3/setup.sh update-zshrc          # preview; no writes
+bash v3/setup.sh update-zshrc --apply  # explicit opt-in
 ```
 
 The updater never prints config contents or target paths. On a real change it
@@ -277,13 +294,13 @@ inside this checkout are refused. Backups contain private data: never commit the
 
 ### Generic updater and backup placement
 
-`update-zshrc.sh` uses the Zsh source block with append positioning. Its optional
-`--starter` flag passes the bundled starter to the generic updater as
+The `update-zshrc` command appends the Zsh source block when no block exists.
+Its `--starter` flag passes the bundled starter to the generic updater as
 `--initial-file FILE`. The generic updater uses those bytes before the marked
 block only when the target does not exist. The Bash-only default is:
 
 ```sh
-bash v3/.scripts/update-block.sh --file TARGET --block BODYFILE \
+bash v3/setup.sh update-block --file TARGET --block BODYFILE \
   --position append --backup-dir BACKUP_DIR   # preview; add --apply to write
 ```
 
@@ -293,14 +310,14 @@ bash v3/.scripts/update-block.sh --file TARGET --block BODYFILE \
 is replaced in place regardless of position. CRLF markers are accepted; body
 files must not contain marker lines. Every unmanaged byte is preserved.
 
-`--backup-dir DIR` on `install.sh`, either updater, or the manual Git commands
+`--backup-dir DIR` on `install` or either updater
 puts backups in an existing real directory outside the repository instead of
 beside each target. It cannot be a symlink and must be on the same filesystem
 as the target. For example, after creating and securing your private directory:
 
 ```sh
-bash v3/install.sh --backup-dir "$HOME/private-backups"          # preview
-bash v3/install.sh --backup-dir "$HOME/private-backups" --apply
+bash v3/setup.sh install --backup-dir "$HOME/private-backups"          # preview
+bash v3/setup.sh install --backup-dir "$HOME/private-backups" --apply
 ```
 
 The installer forwards this option to all three updates. No backup is left beside
@@ -365,8 +382,9 @@ To restore the previous saved values:
 dconf load /org/gnome/ < "$HOME/gnome-before-v3.ini"
 ```
 
-This restores keys in that backup, but does not remove keys absent from it.
-Keep backups private: a full dump can contain machine-specific data.
+For a guided setup backup, use the `~/.dotfiles-gnome-before-v3.*` path printed by
+setup instead. This restores keys in the backup but does not remove keys absent
+from it. Keep backups private: a dump can contain machine-specific data.
 
 ## Checks (no live configuration writes)
 

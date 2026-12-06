@@ -32,7 +32,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 usage() {
-  printf '%s\n' 'Usage: update-block.sh --file FILE --block BODYFILE [--position append|prepend] [--initial-file FILE] [--backup-dir DIR] [--apply]' \
+  printf '%s\n' 'Usage: bash v3/setup.sh update-block --file FILE --block BODYFILE [--position append|prepend] [--initial-file FILE] [--backup-dir DIR] [--apply]' \
     'Default: preview only. --apply writes changes with a private local backup.'
 }
 
