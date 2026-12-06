@@ -3,7 +3,7 @@ edit = [
   { run = 'zed %s', orphan = true, desc = "Zed", for = "unix" },
 ]
 lectio = [
-  { run = 'lectio %s', orphan = true, desc = "Lectio", for = "unix" },
+  { run = 'lectio --term %s', block = true, desc = "Lectio TUI", for = "unix" },
 ]
 
 [open]

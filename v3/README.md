@@ -12,7 +12,8 @@ Nothing here is applied automatically.
 | `zsh/` | Stow package: portable additions in `~/.config/zsh/v3.zsh`; **no copy of .zshrc** |
 | `tmux/` | Stow package: current layout, bindings, plugin declarations, RAM/rename helpers |
 | `herdr/` | Stow package: `config.toml` only — tmux-style Ctrl+s bindings, Gruvbox, lazygit popup |
-| `yazi/` | Stow package: Zed editor and Lectio-first Markdown openers; no plugins or state |
+| `yazi/` | Stow package: Zed editor and Lectio TUI for Markdown; no plugins or state |
+| `zed/` | Optional Stow package: editor settings and keymap only; link separately |
 | `git/` | Non-stowed templates for managed blocks in private `~/.gitconfig` and `~/.gitignore` |
 | `gnome/` | Selected dconf preferences and shortcuts; **not a Stow package** |
 | `install.sh` | Preview-first entry point for linking and Zsh/Git managed blocks |
@@ -44,8 +45,11 @@ not install applications or plugins. Explicit `--apply --packages` (or
   `git-delta`, GnuPG and a configured signing key. The installer
   refuses to write the Git block while `delta` or `nano` is missing (see below).
 - Yazi: `yazi` (included in the opt-in package stage). Its configured openers require
-  `zed` and `lectio` on `PATH`; install those separately. Only `yazi.toml` is linked;
-  plugins, themes, and other local files remain outside the checkout.
+  `zed` and `lectio` on `PATH`; install those separately. The Markdown opener
+  runs `lectio --term` in Yazi's terminal and waits for it to exit. Only
+  `yazi.toml` is linked; plugins, themes, and other local files stay outside
+  the checkout.
+- The opt-in package stage includes ripgrep (`rg`).
 - Optional Zsh additions: `eza`, `bat`, `yazi`. Existing Oh My Zsh/fzf/zoxide setup is left alone.
 - tmux plugins: TPM; its declared plugins require tools such as `fzf`,
   `zoxide`, `lazygit`, `wl-clipboard`, and Rust/Cargo for tmux-thumbs.
@@ -146,6 +150,22 @@ If you did not opt into `--packages`, optionally install TPM separately at
 Then use prefix + I to install the declared tmux plugins (the prefix here is
 Ctrl+s). Those plugins are not installed by the package stage. Without them the
 full tmux theme/status modules are unavailable. TPM loading is skipped when absent.
+
+## Optional Zed settings
+
+The v3 installer does not install Zed or link its configuration. On Arch,
+install `zed` and `adwaita-fonts` for the configured Adwaita Mono font.
+From the repository root:
+
+```sh
+stow --no-folding -d v3 -n -v -t "$HOME" zed   # preview
+stow --no-folding -d v3 -v -t "$HOME" zed      # apply after review
+```
+
+If `settings.json` or `keymap.json` already exists, back it up outside the
+checkout and move it aside before linking. Do not use `--adopt`. Stow links
+only those two files, so the rest of `~/.config/zed` stays local. Edits to the
+linked files can change the checkout. Check the diff before committing.
 
 ## Private Git files with shared managed blocks
 
@@ -316,6 +336,7 @@ preview-only setup, bootstrap/config conflict preflights, missing Git-block
 command refusal/override/package-stage re-check with a filtered `PATH`,
 existing-checkout preservation and mock clone diagnostic privacy in a temporary
 home; package linking, bundled Alacritty theme/TOML validation; isolated tmux config loading;
-Yazi TOML/openers and `y` shell integration; Herdr TOML validation and `herdr config check` against a temporary config home
+Yazi TOML/openers and `y` shell integration; optional Zed linking and unlinking;
+Herdr TOML validation and `herdr config check` against a temporary config home
 when Herdr is installed; and GNOME schema/value checks
 when PyGObject is available. No test installs system packages or clones plugins.

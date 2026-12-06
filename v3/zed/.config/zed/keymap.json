@@ -1,0 +1,7 @@
+[
+  {
+    "bindings": {
+      "ctrl-alt-o": "projects::OpenRecent"
+    }
+  }
+]

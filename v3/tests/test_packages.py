@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 import shutil
@@ -77,13 +78,38 @@ class PackageTests(unittest.TestCase):
     def test_yazi_openers_and_markdown_rules(self):
         config = tomllib.loads((V3 / "yazi/.config/yazi/yazi.toml").read_text())
         self.assertEqual(config["opener"]["edit"][0]["run"], "zed %s")
-        self.assertEqual(config["opener"]["lectio"][0]["run"], "lectio %s")
+        lectio = config["opener"]["lectio"][0]
+        self.assertEqual(lectio["run"], "lectio --term %s")
+        self.assertIs(lectio["block"], True)
+        self.assertFalse(lectio.get("orphan", False))
         self.assertEqual(config["open"]["prepend_rules"], [
             {"url": "*.md", "use": ["lectio", "edit"]},
             {"mime": "text/markdown", "use": ["lectio", "edit"]},
         ])
         self.assertEqual(sorted(p.name for p in (V3 / "yazi/.config/yazi").iterdir()),
                          ["yazi.toml"])
+
+    @unittest.skipUnless(shutil.which("stow"), "GNU Stow is required")
+    def test_optional_zed_package_links_only_preferences(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory)
+            env = dict(os.environ, HOME=directory)
+            command = ["stow", "--no-folding", "-d", str(V3), "-t", directory]
+            subprocess.run(command + ["zed"], env=env, check=True, capture_output=True)
+            zed = target / ".config/zed"
+            self.assertFalse(zed.is_symlink())
+            self.assertEqual(sorted(p.name for p in zed.iterdir()),
+                             ["keymap.json", "settings.json"])
+            for name in ("keymap.json", "settings.json"):
+                self.assertEqual((zed / name).resolve(), V3 / "zed/.config/zed" / name)
+            settings = json.loads((zed / "settings.json").read_text())
+            self.assertEqual(settings["base_keymap"], "JetBrains")
+            keymap = json.loads((zed / "keymap.json").read_text())
+            self.assertEqual(keymap[0]["bindings"]["ctrl-alt-o"], "projects::OpenRecent")
+            local_file = zed / "local-state"
+            local_file.touch()
+            subprocess.run(command + ["-D", "zed"], env=env, check=True, capture_output=True)
+            self.assertEqual(list(zed.iterdir()), [local_file])
 
     @unittest.skipUnless(shutil.which("herdr"), "Herdr is required")
     def test_herdr_accepts_config_from_temporary_config_home(self):
