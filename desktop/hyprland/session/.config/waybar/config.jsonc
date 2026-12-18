@@ -6,11 +6,11 @@
   "margin-top": 7,
   "margin-left": 14,
   "margin-right": 14,
-  "modules-left": [
-    "custom/arch",
-    "hyprland/workspaces",
-    "hyprland/window",
-  ],
+  "modules-left": ["group/desktop", "mpris"],
+  "group/desktop": {
+    "orientation": "horizontal",
+    "modules": ["custom/arch", "hyprland/workspaces", "hyprland/window"],
+  },
   "modules-center": ["clock"],
   "modules-right": [
     "tray",
@@ -42,6 +42,13 @@
     "persistent-workspaces": {
       "*": 4,
     },
+  },
+  "mpris": {
+    "format": "♫  {dynamic}",
+    "format-paused": "⏸  {dynamic}",
+    "dynamic-order": ["title", "artist"],
+    "dynamic-len": 32,
+    "tooltip-format": "{player} ({status})\n{title}\n{artist}",
   },
   "clock": {
     "format": "<b>{0:%H:%M}</b>  <span alpha='70%'>{0:%a %d %b}</span>",

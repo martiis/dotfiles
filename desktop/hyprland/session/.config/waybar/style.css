@@ -11,7 +11,8 @@
 
 window#waybar { background: transparent; }
 
-.modules-left,
+#desktop,
+#mpris,
 .modules-center,
 .modules-right {
     background: alpha(@bar_bg, 0.96);
@@ -51,6 +52,9 @@ window#waybar { background: transparent; }
 
 #clock { padding: 0 9px; }
 
+#mpris { margin-left: 8px; }
+#mpris:hover { background: mix(@bar_bg, @bar_accent, 0.15); }
+
 #tray, #language, #network, #pulseaudio, #custom-notifications, #custom-quick-settings, #battery {
     padding: 0 7px;
     border-radius: 4px;
@@ -58,7 +62,7 @@ window#waybar { background: transparent; }
 
 #tray { margin-right: 3px; }
 #privacy-item { padding: 0 4px; }
-#language, #battery { color: @bar_muted; }
+#mpris.paused, #language, #battery { color: @bar_muted; }
 #battery.charging { color: @bar_accent; }
 #battery.warning:not(.charging), #battery.critical:not(.charging) { color: @bar_alert; }
 #network.disconnected { color: @bar_alert; }
