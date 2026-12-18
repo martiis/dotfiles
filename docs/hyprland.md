@@ -19,9 +19,9 @@ links. See [the Arch package list](../distro/arch/hyprland.sh) for the apps
 used by the session. This command doesn't link your shared Alacritty settings.
 Use [the base setup](setup.md#set-up-without-prompts) for those.
 
-If you have the old `v1/` links, unlink the packages you used from `v1/` before
-applying. Stow reports conflicting paths. Back up files you want to keep and
-avoid moving entire config directories that contain local state.
+If Stow reports a conflict, inspect only the paths it names. Remove dangling
+links into the old `v1/` directory. Back up other conflicting files before
+moving them aside. Leave entire config directories in place.
 
 Before logging out, verify the linked config from your existing session:
 
@@ -48,6 +48,9 @@ The shared monitor rule uses each display's preferred mode and automatic
 placement and scale. Add display, GPU, and other machine-specific settings to
 `~/.config/hypr/local.lua`. Setup doesn't create or link that file. Keep
 private variables and VPN settings out of the checkout.
+
+The bundled wallpapers are linked under `~/.config/hypr/wallpapers/`.
+Hyprpaper and Hyprlock each pick an image from that directory.
 
 ## Unlink the session configs
 

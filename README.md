@@ -38,6 +38,3 @@ See the [migration limits](docs/setup.md#move-existing-v3-links).
 | `desktop/hyprland/` | Optional Hyprland session and companion configs |
 | `templates/` | Managed Git and Zsh blocks, plus local examples |
 | `scripts/`, `tests/` | Installer helpers and tests |
-
-The old `v1/` Hyprland setup remains as a reference. Don't link it alongside
-the current Hyprland package. Both manage some of the same paths.
