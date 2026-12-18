@@ -40,6 +40,8 @@ hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 1.8, bezier = 
 hl.animation({ leaf = "layers", enabled = true, speed = 2, bezier = "default" })
 hl.animation({ leaf = "fade", enabled = true, speed = 1.6, bezier = "default" })
 
+hl.layer_rule({ name = "instant-quick-settings", match = { namespace = "^dotfiles-quick-settings$" }, no_anim = true })
+
 hl.window_rule({ name = "suppress-maximize-events", match = { class = ".*" }, suppress_event = "maximize" })
 hl.window_rule({
     name = "fix-xwayland-drags",

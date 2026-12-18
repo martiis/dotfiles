@@ -1,5 +1,6 @@
 import importlib.machinery
 import importlib.util
+import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -45,18 +46,26 @@ class QuickSettingsTest(unittest.TestCase):
         with patch.object(panel.subprocess, 'run', side_effect=FileNotFoundError):
             self.assertEqual(panel.output('missing-command'), '')
 
-    def test_command_output_preserves_profile_indentation(self):
+    def test_power_profiles_load_in_one_service_call(self):
         panel = load_script()
-        with patch.object(panel.subprocess, 'run') as run:
-            run.return_value.returncode = 0
-            run.return_value.stdout = '  performance:\n* balanced:\n'
-            self.assertEqual(panel.available_profiles(panel.output('powerprofilesctl', 'list')),
-                             ['performance', 'balanced'])
+        listing = json.dumps({'data': [{
+            'ActiveProfile': {'data': 'balanced'},
+            'Profiles': {'data': [
+                {'Profile': {'data': 'power-saver'}},
+                {'Profile': {'data': 'balanced'}, 'CpuDriver': {'data': 'intel_pstate'}},
+                {'Profile': {'data': 'performance'}},
+            ]},
+        }]})
+        with patch.object(panel, 'output', return_value=listing) as output:
+            self.assertEqual(panel.power_profile_state(),
+                             ('balanced', ['performance', 'balanced', 'power-saver']))
+            output.assert_called_once()
+            self.assertIn('GetAll', output.call_args.args)
 
-    def test_only_profiles_are_offered(self):
+    def test_unavailable_power_profile_service(self):
         panel = load_script()
-        listing = '  performance:\n    CpuDriver: intel_pstate\n\n* balanced:\n    PlatformDriver: platform_profile\n\n  power-saver:\n'
-        self.assertEqual(panel.available_profiles(listing), ['performance', 'balanced', 'power-saver'])
+        with patch.object(panel, 'output', return_value=''):
+            self.assertEqual(panel.power_profile_state(), ('', []))
 
     def test_keep_awake_uses_persistent_named_transient_unit(self):
         panel = load_script()
