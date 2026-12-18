@@ -51,9 +51,20 @@ class LockThemeTest(unittest.TestCase):
                            '$mauve = rgb(000005)', '$mauveAlpha = 000005',
                            '$yellow = rgb(000006)', '$red = rgb(000007)'):
             self.assertIn(assignment, config)
-        self.assertIn('path = $HOME/.config/hypr/wallpapers/observatory-blue-hour.jpg', config)
-        self.assertIn('size = 400, 80', config)
+        self.assertIn('$wallpaper = $HOME/.config/hypr/wallpapers/observatory-blue-hour.jpg', config)
+        self.assertIn('path = $wallpaper', config)
+        self.assertIn('Password</span>', config)
         self.assertFalse(Path(args[1]).exists())
+
+    def test_desktop_wallpaper_is_used_only_when_available(self):
+        self.palette.write_text(''.join(f'@define-color bar_{role} #123456;\n' for role in ROLES))
+        image = self.config.parent / 'wallpapers/Forest Lake.webp'
+        image.parent.mkdir()
+        image.touch()
+        self.palette.with_name('hyprpaper.conf').write_text(f'wallpaper {{\n    path = {image}\n}}\n')
+        self.assertIn(f'path = {image}\n', self.run_lock()[1])
+        image.unlink()
+        self.assertIn('path = $wallpaper', self.run_lock()[1])
 
     def test_missing_or_invalid_palette_uses_original_config(self):
         for content in (None, '@define-color bar_bg #123456;\n',

@@ -80,8 +80,9 @@ You can also switch from a terminal:
 
 Waybar, notifications, and window borders refresh when you switch. Wofi,
 Quick Settings, and the lock screen read the palette when they open. The lock
-screen keeps its own wallpaper. The volume and brightness overlay and the
-Tailscale tray icon pick up the change the next time their services start.
+screen uses the desktop wallpaper behind a centered clock and password field.
+The volume and brightness overlay and the Tailscale tray icon pick up the
+change the next time their services start.
 
 Super+Enter opens Alacritty with the selected terminal colors. The Wi-Fi and
 Bluetooth pickers and System Monitor use that terminal too. System Monitor
@@ -113,7 +114,8 @@ placement and scale. Add display, GPU, and other machine-specific settings to
 private variables and VPN settings out of the checkout.
 
 The bundled wallpapers are linked under `~/.config/hypr/wallpapers/`.
-Hyprpaper and Hyprlock each pick an image from that directory.
+Hyprlock uses the blue-hour observatory image if it cannot find the selected
+wallpaper.
 
 ## Unlink the session configs
 

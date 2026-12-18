@@ -24,6 +24,17 @@ try:
     overrides = ''.join(f'${name} = rgb({colors[role]})\n${name}Alpha = {colors[role]}\n'
                         for name, role in variables)
     rendered = config.replace(source, source + overrides, 1)
+    try:
+        paper = (state / 'dotfiles-theme/current/hyprpaper.conf').read_text()
+        match = re.search(r'^\s*path = ([^\r\n]+)$', paper, re.MULTILINE)
+        if match:
+            image = Path(match[1])
+            if (image.parent == config_home / 'hypr/wallpapers'
+                    and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9 _.-]*\.(jpg|jpeg|png|webp)', image.name, re.I)
+                    and image.is_file()):
+                rendered = rendered.replace('path = $wallpaper', f'path = {image}', 1)
+    except (OSError, UnicodeError):
+        pass
     temporary = tempfile.TemporaryDirectory(prefix='dotfiles-lock-')
     path = Path(temporary.name) / 'hyprlock.conf'
     path.write_text(rendered)
