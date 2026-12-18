@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import unittest
 
-V3 = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[1]
 START = b"# >>> dotfiles v3 >>>\n"
 END = b"# <<< dotfiles v3 <<<\n"
 
@@ -28,8 +28,8 @@ class GitBlockTests(unittest.TestCase):
     def configure(self, apply=True):
         result = subprocess.run(
             ["bash", "-euo", "pipefail", "-c",
-             'SCRIPT_DIR=$1; APPLY=$2; source "$SCRIPT_DIR/.scripts/git.sh"; configure_git',
-             "git-block-test", str(V3), "true" if apply else "false"],
+             'SCRIPT_DIR=$1; APPLY=$2; source "$SCRIPT_DIR/scripts/git.sh"; configure_git',
+             "git-block-test", str(ROOT), "true" if apply else "false"],
             cwd=self.home, env=self.env, capture_output=True, timeout=15,
         )
         output = result.stdout + result.stderr
@@ -74,8 +74,8 @@ class GitBlockTests(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertEqual(self.git_config("--get", key), value)
         self.assertEqual(self.git_config("--get-all", "core.editor"), "nano\nprivate-editor")
-        self.assertEqual(self.config.read_bytes(), START + (V3 / "git/gitconfig").read_bytes() + END + self.private)
-        self.assertEqual(self.ignore.read_bytes(), START + (V3 / "git/gitignore").read_bytes() + END + b"!private-pattern")
+        self.assertEqual(self.config.read_bytes(), START + (ROOT / "templates/git/gitconfig").read_bytes() + END + self.private)
+        self.assertEqual(self.ignore.read_bytes(), START + (ROOT / "templates/git/gitignore").read_bytes() + END + b"!private-pattern")
         self.assertFalse(self.config.is_symlink())
         self.assertFalse(self.ignore.is_symlink())
         self.assertNotIn(b"[include]", self.config.read_bytes())

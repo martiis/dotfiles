@@ -78,7 +78,7 @@ ensure_ubuntu_prerequisites() {
 
 clone_if_missing() {
   local description=$1 url=$2 target=$3 repository resolved
-  repository=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd -P)
+  repository=$(CDPATH= cd -- "$SCRIPT_DIR" && pwd -P)
   resolved=$(realpath -m -- "$target")
   case "$resolved" in
     "$repository"|"$repository"/*)

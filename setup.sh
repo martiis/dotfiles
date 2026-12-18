@@ -1,23 +1,42 @@
 #!/usr/bin/env bash
 set -euo pipefail
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-source "$SCRIPT_DIR/.scripts/common.sh"
+source "$SCRIPT_DIR/scripts/common.sh"
+
+stow_gnome_terminal() {
+  [[ ${XDG_CONFIG_HOME:-$HOME/.config} == "$HOME/.config" ]] ||
+    die 'GNOME terminal setup requires the default XDG config directory (~/.config).'
+  command -v stow >/dev/null || die 'Install GNU Stow first, then rerun setup.'
+  stow --no-folding -d "$SCRIPT_DIR/desktop/gnome" -t "$HOME" "$@" terminal
+}
 
 case "${1:-}" in
   --help|-h)
-    printf '%s\n' 'Usage: bash v3/setup.sh [command] [options]' \
+    printf '%s\n' 'Usage: bash setup.sh [command] [options]' \
       'No command: choose what to install and confirm before anything changes.' \
-      '  install       Preview or apply the base setup. See install --help.' \
-      '  packages      Preview or install base packages and plugins.' \
-      '  stow          Preview or link the base configs.' \
-      '  update-zshrc  Preview or update the managed Zsh block.' \
-      '  update-block  Preview or update a managed block in a file.' \
+      '  install         Preview or apply the base setup. See install --help.' \
+      '  packages        Preview or install base packages and plugins.' \
+      '  stow            Preview or link the base configs.' \
+      '  gnome-terminal  Preview or link the GNOME terminal list without importing preferences.' \
+      '  migrate-links   Preview or relink existing v3 file symlinks to the new layout.' \
+      '  update-zshrc    Preview or update the managed Zsh block.' \
+      '  update-block    Preview or update a managed block in a file.' \
       'Use --apply after the command to make changes.'
     exit 0 ;;
   install|packages|stow|update-zshrc|update-block)
     command=$1
     shift
-    exec bash "$SCRIPT_DIR/.scripts/$command.sh" "$@" ;;
+    exec bash "$SCRIPT_DIR/scripts/$command.sh" "$@" ;;
+  gnome-terminal)
+    shift
+    parse_apply "$@"
+    stow_gnome_terminal -n -v || die 'Could not preview linking the GNOME terminal list.'
+    if [[ $APPLY == true ]]; then stow_gnome_terminal; fi
+    exit 0 ;;
+  migrate-links)
+    shift
+    command -v python3 >/dev/null || die 'Install Python 3 to migrate existing links.'
+    exec python3 "$SCRIPT_DIR/scripts/migrate-links.py" "$@" ;;
   '')
     (( $# == 0 )) || die 'Unknown command. Use setup.sh --help.' ;;
   *) die 'Unknown command. Use setup.sh --help.' ;;
@@ -41,12 +60,14 @@ base=false
 herdr_app=false
 zed=false
 gnome=false
+gnome_terminal=false
 ask 'Install the standard dotfiles, base packages, and plugins (includes the Herdr TUI config)?' && base=true
 ask 'Set up Herdr App and Herdr Core with the desktop config and Pi sidebar?' && herdr_app=true
 ask 'Set up Zed with the dotfiles settings and keymap?' && zed=true
 ask 'Import GNOME preferences? This replaces your custom shortcut and enabled extension lists after a backup.' && gnome=true
+ask 'Link the GNOME terminal list for Alacritty?' && gnome_terminal=true
 
-if [[ $base == false && $herdr_app == false && $zed == false && $gnome == false ]]; then
+if [[ $base == false && $herdr_app == false && $zed == false && $gnome == false && $gnome_terminal == false ]]; then
   info 'Nothing selected. No changes made.'
   exit 0
 fi
@@ -112,12 +133,16 @@ fi
 
 APPLY=false
 printf '\n%s\n' 'Setup preview'
-if [[ $base == true ]]; then bash "$SCRIPT_DIR/.scripts/install.sh" --packages; fi
+if [[ $base == true ]]; then bash "$SCRIPT_DIR/scripts/install.sh" --packages; fi
+if [[ $gnome_terminal == true ]]; then
+  stow_gnome_terminal -n -v || die 'Could not preview linking the GNOME terminal list.'
+  info 'Would link the GNOME terminal list.'
+fi
 if (( ${#stow_packages[@]} )); then
   [[ ${XDG_CONFIG_HOME:-$HOME/.config} == "$HOME/.config" ]] ||
     die 'Optional app configs require the default XDG config directory (~/.config).'
   command -v stow >/dev/null || die 'Install GNU Stow first, then rerun setup.'
-  stow --no-folding -d "$SCRIPT_DIR" -t "$HOME" -n -v "${stow_packages[@]}" ||
+  stow --no-folding -d "$SCRIPT_DIR/stow" -t "$HOME" -n -v "${stow_packages[@]}" ||
     die 'Config conflicts found. Back up and move aside only the files Stow names, then rerun setup.'
   info "Would link these configs: ${stow_packages[*]}."
 fi
@@ -131,10 +156,11 @@ if ! ask 'Apply this plan?'; then
 fi
 
 APPLY=true
-if [[ $base == true ]]; then bash "$SCRIPT_DIR/.scripts/install.sh" --apply --packages; fi
+if [[ $base == true ]]; then bash "$SCRIPT_DIR/scripts/install.sh" --apply --packages; fi
 if (( ${#arch_packages[@]} )); then install_packages "${arch_packages[@]}"; fi
 if (( ${#aur_packages[@]} )); then "$aur_helper" -S --needed "${aur_packages[@]}"; fi
-if (( ${#stow_packages[@]} )); then stow --no-folding -d "$SCRIPT_DIR" -t "$HOME" "${stow_packages[@]}"; fi
+if (( ${#stow_packages[@]} )); then stow --no-folding -d "$SCRIPT_DIR/stow" -t "$HOME" "${stow_packages[@]}"; fi
+if [[ $gnome_terminal == true ]]; then stow_gnome_terminal; fi
 if [[ $gnome == true ]]; then
   backup=$(mktemp "$HOME/.dotfiles-gnome-before-v3.XXXXXXXX")
   if ! dconf dump /org/gnome/ > "$backup"; then
@@ -142,7 +168,7 @@ if [[ $gnome == true ]]; then
     die 'Could not back up GNOME preferences. No preferences imported.'
   fi
   info "Saved GNOME preferences to ~/${backup##*/}."
-  dconf load / < "$SCRIPT_DIR/gnome/settings.ini" ||
-    die 'GNOME import failed. See v3/README.md for how to load the saved preferences.'
+  dconf load / < "$SCRIPT_DIR/desktop/gnome/settings.ini" ||
+    die 'GNOME import failed. See docs/setup.md for how to load the saved preferences.'
 fi
 info 'Setup complete.'

@@ -1,9 +1,9 @@
-# v3 on Arch and Ubuntu
+# Set up Arch or Ubuntu
 
 Start here, from the repository root:
 
 ```sh
-bash v3/setup.sh
+bash setup.sh
 ```
 
 1. Answer the questions. Each one defaults to No.
@@ -17,6 +17,7 @@ Then open a new terminal and run `zsh`. Setup never changes your login shell.
 ## Contents
 
 - [Before you start](#before-you-start)
+- [Move existing v3 links](#move-existing-v3-links)
 - [What setup asks](#what-setup-asks)
 - [What you get](#what-you-get)
 - [Key bindings](#key-bindings)
@@ -42,6 +43,26 @@ Then open a new terminal and run `zsh`. Setup never changes your login shell.
 - **Ubuntu with Zed or Herdr App:** install the apps yourself and put them on
   `PATH` before you choose their configs.
 
+## Move existing v3 links
+
+Run these commands from the same checkout you used to link v3. Don't edit
+app settings or run another setup while the links are being replaced:
+
+```sh
+bash setup.sh migrate-links          # preview
+bash setup.sh migrate-links --apply  # relink
+```
+
+The migration only replaces file symlinks that point to the old v3 package
+path for that file in this checkout. It works even when the old path no longer
+exists. It leaves regular files, links to other checkouts, and directory
+symlinks alone. It doesn't create links for packages you have not linked.
+
+If you used Stow without `--no-folding` and it linked a directory, back up
+the directory's local state before you unlink it and run setup again.
+If Stow still reports a conflict, inspect the path before moving it aside.
+The managed Zsh and Git block markers stay the same.
+
 ## What setup asks
 
 - **Base setup.** Installs packages and plugins, links the base configs, and
@@ -50,8 +71,10 @@ Then open a new terminal and run `zsh`. Setup never changes your login shell.
   missing binaries from the AUR with `yay` or `paru`.
 - **Zed.** Links Zed settings and keymap. On Arch, it also installs `zed` and
   `adwaita-fonts`.
-- **GNOME.** Backs up `/org/gnome/`, then imports the preferences. Run it from
-  a GNOME desktop terminal.
+- **GNOME preferences.** Backs up `/org/gnome/`, then imports the preferences.
+  Run it from a GNOME desktop terminal.
+- **GNOME terminal list.** Links the Alacritty entry used by
+  `xdg-terminal-exec` in GNOME. This doesn't import preferences.
 
 The GNOME import replaces your custom shortcuts and enabled extension list.
 On Ubuntu GNOME, skip it unless you want to replace Ubuntu's extension list.
@@ -62,20 +85,15 @@ Setup never overwrites an existing config and never moves app state.
 
 | Directory | Contents |
 | --- | --- |
-| `alacritty/` | Gruvbox Dark, Meslo font, audio bell, XDG terminal lists |
-| `zsh/` | Shared `~/.config/zsh/v3.zsh`. Your `.zshrc` stays private |
-| `tmux/` | Layout, key bindings, plugin list, RAM and window-rename helpers |
-| `herdr-tui/` | Herdr TUI: Ctrl+s bindings, Gruvbox, lazygit popup |
-| `yazi/` | Opens files in Zed and Markdown in Lectio |
-| `herdr-app/` | Optional. Herdr App keymap, Gruvbox theme, Pi sidebar |
-| `zed/` | Optional. Zed settings and keymap |
-| `git/` | Git block templates. Not a Stow package |
-| `gnome/` | dconf preferences and shortcuts. Not a Stow package |
-| `examples/` | Private override templates. Not Stow packages |
-| `setup.sh` | Guided setup and the commands below |
-| `.scripts/` | Internal helpers for packages, linking, and block updates |
-| `licenses/` | Upstream license for copied Herdr App files |
-| `tests/` | Tests with temporary files and an isolated tmux server |
+| `stow/alacritty/` | Gruvbox Dark, Meslo font, audio bell, XDG terminal list |
+| `stow/zsh/` | Shared `~/.config/zsh/v3.zsh`. Your `.zshrc` stays private |
+| `stow/tmux/` | Layout, key bindings, plugins, and status helpers |
+| `stow/herdr-tui/` | Herdr TUI: Ctrl+s bindings, Gruvbox, lazygit popup |
+| `stow/yazi/` | Opens files in Zed and Markdown in Lectio |
+| `stow/herdr-app/` | Optional. Herdr App keymap, Gruvbox theme, Pi sidebar |
+| `stow/zed/` | Optional. Zed settings and keymap |
+| `desktop/gnome/` | dconf preferences and a separate terminal Stow package |
+| `templates/` | Managed Git and Zsh blocks, plus private override examples |
 
 The repository does not store machine-specific worktree paths, Git identity,
 signing keys, API tokens, VPN or cloud settings, or extension credentials.
@@ -126,8 +144,9 @@ Other bindings:
   command palette. Ctrl+s then `?` shows help.
 - Zed: Ctrl+Alt+O opens a recent project.
 
-The full lists are in `tmux/.tmux.conf`,
-`herdr-tui/.config/herdr/config.toml`, and `herdr-app/.config/herdr-app/keys.json`.
+The full lists are in `stow/tmux/.tmux.conf`,
+`stow/herdr-tui/.config/herdr/config.toml`, and
+`stow/herdr-app/.config/herdr-app/keys.json`.
 
 ## Rules for manual Stow commands
 
@@ -139,19 +158,19 @@ Setup applies these rules itself. Follow them when you run Stow yourself.
 2. **Never pass `--adopt`.** It copies your existing host files into Git.
 3. **Move aside only the files Stow names.** Back them up outside the checkout
    first. Don't delete whole config directories.
-4. **Don't stow every directory in `v3/`.** `git/`, `gnome/`, and `examples/`
-   are not Stow packages.
+4. **Name the packages you want.** The shared packages are under `stow/`.
+   The GNOME terminal package has its own Stow root at `desktop/gnome/`.
 
 ## Set up without prompts
 
 Every command previews by default. Add `--apply` to make changes.
 
 ```sh
-bash v3/setup.sh install             # links plus Zsh and Git blocks
-bash v3/setup.sh install --packages  # same, plus packages and plugins
-bash v3/setup.sh packages            # packages and plugins only
-bash v3/setup.sh stow                # base config links only
-bash v3/setup.sh --help              # all commands
+bash setup.sh install             # links plus Zsh and Git blocks
+bash setup.sh install --packages  # same, plus packages and plugins
+bash setup.sh packages            # packages and plugins only
+bash setup.sh stow                # base config links only
+bash setup.sh --help              # all commands
 ```
 
 1. Run the preview.
@@ -203,12 +222,13 @@ and `nano` as the editor. Without delta, `git add -p` fails in a color terminal.
 
 ## Link configs by hand
 
-Run from the repository root. This links the base configs only. GNOME and the
-Zsh and Git blocks are separate steps.
+Run these commands from the repository root. The first previews and the second
+links the base configs only. GNOME and the Zsh and Git blocks are separate
+steps.
 
 ```sh
-stow --no-folding -d v3 -n -v -t "$HOME" alacritty zsh tmux herdr-tui yazi  # preview
-stow --no-folding -d v3 -v -t "$HOME" alacritty zsh tmux herdr-tui yazi     # apply
+stow --no-folding -d stow -n -v -t "$HOME" alacritty zsh tmux herdr-tui yazi
+stow --no-folding -d stow -v -t "$HOME" alacritty zsh tmux herdr-tui yazi
 ```
 
 Existing Alacritty, XDG terminal, tmux, Herdr, and Yazi files may conflict.
@@ -226,7 +246,7 @@ Then set up tmux plugins:
 Without the plugins, tmux skips TPM and the full theme and status modules are
 missing.
 
-For private Zsh or tmux overrides, copy the templates in `v3/examples/` to
+For private Zsh or tmux overrides, copy the templates in `templates/examples/` to
 `~/.zshrc.local` and `~/.tmux.local.conf`. Keep them outside the repository.
 
 ## Optional apps
@@ -240,8 +260,8 @@ checked with Herdr App 0.1.18 and needs the default config directory
 Use guided setup, or install Herdr App and Herdr Core yourself and run:
 
 ```sh
-stow --no-folding -d v3 -n -v -t "$HOME" herdr-app   # preview
-stow --no-folding -d v3 -v -t "$HOME" herdr-app      # apply
+stow --no-folding -d stow -n -v -t "$HOME" herdr-app   # preview
+stow --no-folding -d stow -v -t "$HOME" herdr-app      # apply
 ```
 
 Herdr App writes changes through the settings link into this checkout.
@@ -258,15 +278,15 @@ The `main-pi` layout and `agents-pi` mod are modified copies of `main` and
 The layout selects the Pi mod and changes pane styling. The mod adds the
 subagent badge and keeps the parent marked as working while the count is active.
 The badge code is in `main.js` because Herdr rejects relative imports outside
-the mod directory. See the upstream [Apache 2.0 license](licenses/herdr-app/LICENSE).
+the mod directory. See the upstream [Apache 2.0 license](../licenses/herdr-app/LICENSE).
 
 ### Zed
 
 Use guided setup, or on Arch install `zed` and `adwaita-fonts` and run:
 
 ```sh
-stow --no-folding -d v3 -n -v -t "$HOME" zed   # preview
-stow --no-folding -d v3 -v -t "$HOME" zed      # apply
+stow --no-folding -d stow -n -v -t "$HOME" zed   # preview
+stow --no-folding -d stow -v -t "$HOME" zed      # apply
 ```
 
 Stow links only `settings.json` and `keymap.json`. Edits you make in Zed change
@@ -308,10 +328,10 @@ Notes:
 To update only the Git blocks:
 
 ```sh
-bash v3/setup.sh update-block --file "$HOME/.gitconfig" \
-  --block v3/git/gitconfig --position prepend
-bash v3/setup.sh update-block --file "$HOME/.gitignore" \
-  --block v3/git/gitignore --position prepend
+bash setup.sh update-block --file "$HOME/.gitconfig" \
+  --block templates/git/gitconfig --position prepend
+bash setup.sh update-block --file "$HOME/.gitignore" \
+  --block templates/git/gitignore --position prepend
 # Add --apply to each command after you review the previews.
 ```
 
@@ -323,7 +343,7 @@ first, or override the pager and editor in your private file.
 `install --apply` handles `~/.zshrc` in one of two ways:
 
 - **No `~/.zshrc`.** It creates one with mode 0600 from the
-  [starter](.scripts/zshrc-starter). The starter loads Oh My Zsh with the Robby
+  [starter](../templates/zshrc-starter). The starter loads Oh My Zsh with the Robby
   Russell theme, plus autosuggestions and syntax highlighting if installed. It
   turns on `fzf` and `zoxide` when available. It adds `~/.local/bin` to the end
   of `PATH` if missing.
@@ -333,8 +353,8 @@ first, or override the pager and editor in your private file.
 To update only the Zsh block:
 
 ```sh
-bash v3/setup.sh update-zshrc          # preview
-bash v3/setup.sh update-zshrc --apply  # write
+bash setup.sh update-zshrc          # preview
+bash setup.sh update-zshrc --apply  # write
 ```
 
 Pass `--starter` to create the file from the starter when it is missing.
@@ -342,11 +362,20 @@ Open a new shell to load the changes.
 
 ## GNOME preferences
 
-`gnome/settings.ini` sets appearance, input, windows and workspaces, keyboard
-shortcuts, the default terminal, and enabled extensions. The preferences come
-from GNOME 51. Super+Enter and the default terminal open Alacritty. The
-`alacritty` package also links `xdg-terminals.list` and
-`gnome-xdg-terminals.list` for `xdg-terminal-exec`.
+`desktop/gnome/settings.ini` sets appearance, input, windows and workspaces,
+keyboard shortcuts, the default terminal, and enabled extensions. The
+preferences come from GNOME 51. Super+Enter and the default terminal open
+Alacritty.
+
+To link the GNOME terminal list without importing preferences:
+
+```sh
+bash setup.sh gnome-terminal          # preview
+bash setup.sh gnome-terminal --apply  # link
+```
+
+The shared `alacritty` package links the generic XDG terminal list.
+The GNOME terminal package links only `gnome-xdg-terminals.list`.
 
 The import replaces your custom shortcut list and enabled extension list. It
 leaves wallpaper, monitors, credentials, and other settings alone.
@@ -370,7 +399,7 @@ To import by hand:
 2. Import:
 
    ```sh
-   dconf load / < v3/gnome/settings.ini
+   dconf load / < desktop/gnome/settings.ini
    ```
 
 To restore, load your backup. For a guided setup, use the
@@ -388,8 +417,9 @@ contain. Keep backups private because they can hold machine-specific data.
 1. Unlink the configs you linked:
 
    ```sh
-   stow --no-folding -d v3 -D -v -t "$HOME" alacritty zsh tmux herdr-tui yazi
-   stow --no-folding -d v3 -D -v -t "$HOME" herdr-app zed  # if you linked them
+   stow --no-folding -d stow -D -v -t "$HOME" alacritty zsh tmux herdr-tui yazi
+   stow --no-folding -d stow -D -v -t "$HOME" herdr-app zed  # if you linked them
+   stow --no-folding -d desktop/gnome -D -v -t "$HOME" terminal  # if linked
    ```
 
 2. Remove the marked blocks from `~/.zshrc`, `~/.gitconfig`, and `~/.gitignore`,
@@ -451,7 +481,7 @@ This section is for maintenance. You don't need it to set up a machine.
 ### Block placement
 
 ```sh
-bash v3/setup.sh update-block --file TARGET --block BODYFILE \
+bash setup.sh update-block --file TARGET --block BODYFILE \
   --position append --backup-dir BACKUP_DIR   # preview; add --apply to write
 ```
 
@@ -479,8 +509,8 @@ bash v3/setup.sh update-block --file TARGET --block BODYFILE \
 - Backups contain private data. Never commit them.
 
 ```sh
-bash v3/setup.sh install --backup-dir "$HOME/private-backups"          # preview
-bash v3/setup.sh install --backup-dir "$HOME/private-backups" --apply
+bash setup.sh install --backup-dir "$HOME/private-backups"          # preview
+bash setup.sh install --backup-dir "$HOME/private-backups" --apply
 ```
 
 ### Atomic writes
@@ -511,12 +541,12 @@ bash v3/setup.sh install --backup-dir "$HOME/private-backups" --apply
 None of these write to your live configs.
 
 ```sh
-python3 -m unittest discover -s v3/tests -v
-for script in v3/*.sh v3/.scripts/*.sh; do bash -n "$script"; done
-zsh -n v3/zsh/.config/zsh/v3.zsh
-bash -n v3/tmux/.tmux/scripts/rename-window.sh
-bash -n v3/tmux/.tmux/scripts/ram_progress.sh
-alacritty migrate --dry-run --config-file="$PWD/v3/alacritty/.config/alacritty/alacritty.toml"
+python3 -m unittest discover -s tests -v
+for script in setup.sh scripts/*.sh distro/*/*.sh; do bash -n "$script"; done
+zsh -n stow/zsh/.config/zsh/v3.zsh
+bash -n stow/tmux/.tmux/scripts/rename-window.sh
+bash -n stow/tmux/.tmux/scripts/ram_progress.sh
+alacritty migrate --dry-run --config-file="$PWD/stow/alacritty/.config/alacritty/alacritty.toml"
 git diff --check
 ```
 

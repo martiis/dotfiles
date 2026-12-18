@@ -16,7 +16,7 @@ while (( $# )); do
       fi
       args+=("$1" "$2"); shift 2 ;;
     --help|-h)
-      printf '%s\n' 'Usage: bash v3/setup.sh update-zshrc [--file FILE] [--backup-dir DIR] [--starter] [--apply]' \
+      printf '%s\n' 'Usage: bash setup.sh update-zshrc [--file FILE] [--backup-dir DIR] [--starter] [--apply]' \
         'Default: preview only. --apply writes changes with a private backup.'
       exit 0 ;;
     *) printf '%s\n' 'Unknown argument. Use --help.' >&3; exit 1 ;;
@@ -24,7 +24,7 @@ while (( $# )); do
 done
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 if [[ "$starter" == true ]]; then
-  args+=(--initial-file "$SCRIPT_DIR/zshrc-starter")
+  args+=(--initial-file "$SCRIPT_DIR/../templates/zshrc-starter")
 fi
 exec bash "$SCRIPT_DIR/update-block.sh" --file "$HOME/.zshrc" \
-  --block "$SCRIPT_DIR/blocks/zshrc" --position append "${args[@]}" 2>&3
+  --block "$SCRIPT_DIR/../templates/blocks/zshrc" --position append "${args[@]}" 2>&3

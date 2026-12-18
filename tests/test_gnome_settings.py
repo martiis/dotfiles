@@ -8,7 +8,7 @@ try:
 except ImportError:
     Gio = GLib = None
 
-SETTINGS = Path(__file__).resolve().parents[1] / "gnome" / "settings.ini"
+SETTINGS = Path(__file__).resolve().parents[1] / "desktop" / "gnome" / "settings.ini"
 
 
 class GnomeSettingsTests(unittest.TestCase):

@@ -17,5 +17,5 @@ configure_zshrc() {
   local args=(--starter)
   if [[ "$APPLY" == true ]]; then args+=(--apply); fi
   if [[ -n "${BACKUP_DIR:-}" ]]; then args+=(--backup-dir "$BACKUP_DIR"); fi
-  bash "$SCRIPT_DIR/.scripts/update-zshrc.sh" "${args[@]}"
+  bash "$SCRIPT_DIR/scripts/update-zshrc.sh" "${args[@]}"
 }

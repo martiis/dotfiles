@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import unittest
 
-V3 = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[1]
 GIT_BLOCK_COMMANDS = {"delta": "git-delta", "nano": "nano"}
 
 
@@ -82,10 +82,10 @@ printf 'Clone diagnostic: %s\\n' "$target" >&2
 ''' + ('mkdir -p -- "$target/.git"\n' if success else 'exit 1\n'))
 
     def run_setup(self, *args, command="install", success=True, external=False):
-        entrypoint = V3.relative_to(V3.parent.parent) / "setup.sh"
+        entrypoint = Path("setup.sh")
         result = subprocess.run(
             ["bash", str(entrypoint), command, *args],
-            cwd=V3.parent.parent, env=self.env, capture_output=True, timeout=15,
+            cwd=ROOT, env=self.env, capture_output=True, timeout=15,
         )
         output = result.stdout + result.stderr
         if b"synthetic-secret" in output or str(self.home).encode() in output:
@@ -94,6 +94,18 @@ printf 'Clone diagnostic: %s\\n' "$target" >&2
         if not external:
             self.assertFalse(self.log.exists(), "Attempted package installation or cloning")
         return result
+
+    def test_gnome_terminal_preview_and_apply_without_distro_or_dconf(self):
+        self.set_distro("ID=unknown\n")
+        self.env.pop("DBUS_SESSION_BUS_ADDRESS", None)
+        link = self.home / ".config/gnome-xdg-terminals.list"
+        self.run_setup(command="gnome-terminal")
+        self.assertFalse(link.exists())
+        self.assert_untouched()
+        self.run_setup("--apply", command="gnome-terminal")
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(link.resolve(), ROOT / "desktop/gnome/terminal/.config/gnome-xdg-terminals.list")
+        self.assertEqual(self.zshrc.read_bytes(), self.original)
 
     def test_relative_stage_previews_with_cdpath_do_not_write(self):
         for command in ("packages", "stow"):
@@ -278,7 +290,7 @@ esac
                         parent = parent.parent
 
     def test_zsh_custom_inside_repository_stops_before_packages_or_writes(self):
-        self.env["ZSH_CUSTOM"] = str(V3 / "zsh")
+        self.env["ZSH_CUSTOM"] = str(ROOT / "stow/zsh")
         self.run_setup("--apply", "--packages", success=False)
         self.assertEqual(self.zshrc.read_bytes(), self.original)
         self.assertEqual(set(self.home.iterdir()), {self.zshrc})
@@ -417,7 +429,7 @@ esac
         self.mock_package_install()
         self.mock_clone(success=True)
         self.run_setup("--apply", "--packages", external=True)
-        starter = (V3 / ".scripts/zshrc-starter").read_bytes()
+        starter = (ROOT / "templates/zshrc-starter").read_bytes()
         installed = self.zshrc.read_bytes()
         self.assertTrue(installed.startswith(starter + b"# >>> dotfiles v3 >>>\n"))
         self.assertEqual(self.zshrc.stat().st_mode & 0o777, 0o600)
@@ -488,11 +500,12 @@ printf 'print -r -- zoxide:loaded\\n'
         self.assertEqual(self.zshrc.read_bytes().count(b"# >>> dotfiles v3 >>>"), 1)
         self.assertEqual(
             (self.home / ".config/alacritty/alacritty.toml").resolve(),
-            V3 / "alacritty/.config/alacritty/alacritty.toml",
+            ROOT / "stow/alacritty/.config/alacritty/alacritty.toml",
         )
         self.assertFalse((self.home / ".tmux").is_symlink())
         self.assertFalse((self.home / ".config").is_symlink())
         self.assertFalse((self.home / ".config/zed").exists())
+        self.assertFalse((self.home / ".config/gnome-xdg-terminals.list").exists())
         before = self.zshrc.read_bytes()
         self.run_setup("--apply")
         self.assertEqual(self.zshrc.read_bytes(), before)

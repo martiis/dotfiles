@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 import unittest
 
-SCRIPT = Path(__file__).resolve().parents[1] / ".scripts" / "update-zshrc.sh"
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "update-zshrc.sh"
 START = b"# >>> dotfiles v3 >>>"
 END = b"# <<< dotfiles v3 <<<"
 BLOCK = (

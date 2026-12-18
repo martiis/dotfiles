@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 import unittest
 
-FRAGMENT = Path(__file__).resolve().parents[1] / "zsh" / ".config" / "zsh" / "v3.zsh"
+FRAGMENT = Path(__file__).resolve().parents[1] / "stow" / "zsh" / ".config" / "zsh" / "v3.zsh"
 ZSH = shutil.which("zsh")
 NAMES = ("ls", "lt", "cat", "..", "...", "....", "y")
 

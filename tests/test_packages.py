@@ -11,7 +11,7 @@ try:
 except ImportError:
     tomllib = None
 
-V3 = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class PackageTests(unittest.TestCase):
@@ -20,13 +20,12 @@ class PackageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory)
             env = dict(os.environ, HOME=directory)
-            command = ["stow", "--no-folding", "-d", str(V3), "-t", str(target)]
+            command = ["stow", "--no-folding", "-d", str(ROOT / "stow"), "-t", str(target)]
             packages = ["alacritty", "zsh", "tmux", "herdr-tui", "yazi"]
             subprocess.run(command + packages, env=env, check=True, capture_output=True)
             expected = {
                 ".config/alacritty/alacritty.toml": "alacritty",
                 ".config/xdg-terminals.list": "alacritty",
-                ".config/gnome-xdg-terminals.list": "alacritty",
                 ".config/zsh/v3.zsh": "zsh",
                 ".tmux.conf": "tmux",
                 ".tmux/scripts/rename-window.sh": "tmux",
@@ -35,13 +34,14 @@ class PackageTests(unittest.TestCase):
                 ".config/yazi/yazi.toml": "yazi",
             }
             for relative, package in expected.items():
-                self.assertEqual((target / relative).resolve(), V3 / package / relative)
+                self.assertEqual((target / relative).resolve(), ROOT / "stow" / package / relative)
             self.assertFalse((target / ".tmux").is_symlink())
             self.assertFalse((target / ".config").is_symlink())
             self.assertFalse((target / ".config/alacritty").is_symlink())
             # Herdr writes sockets, logs, and session state beside its config.
             self.assertFalse((target / ".config/herdr").is_symlink())
             self.assertFalse((target / ".config/yazi").is_symlink())
+            self.assertFalse((target / ".config/gnome-xdg-terminals.list").exists())
             self.assertFalse((target / ".zshrc").exists())
             self.assertFalse((target / ".gitconfig").exists())
             self.assertFalse((target / ".gitignore").exists())
@@ -52,27 +52,27 @@ class PackageTests(unittest.TestCase):
 
     @unittest.skipIf(tomllib is None, "Python 3.11+ is required for TOML validation")
     def test_alacritty_config_has_gruvbox_colors_and_uses_external_audio(self):
-        directory = V3 / "alacritty/.config/alacritty"
+        directory = ROOT / "stow/alacritty/.config/alacritty"
         config = tomllib.loads((directory / "alacritty.toml").read_text())
         self.assertEqual(config["colors"]["primary"]["background"], "#282828")
         self.assertEqual(config["env"]["TERM"], "xterm-256color")
         self.assertEqual(config["bell"]["command"]["program"], "paplay")
-        for name in ("xdg-terminals.list", "gnome-xdg-terminals.list"):
-            self.assertEqual((directory.parent / name).read_text(), "Alacritty.desktop\n")
+        self.assertEqual((directory.parent / "xdg-terminals.list").read_text(), "Alacritty.desktop\n")
+        self.assertEqual((ROOT / "desktop/gnome/terminal/.config/gnome-xdg-terminals.list").read_text(), "Alacritty.desktop\n")
 
     @unittest.skipIf(tomllib is None, "Python 3.11+ is required for TOML validation")
     def test_herdr_config_keeps_tmux_prefix_and_skips_onboarding(self):
-        config = tomllib.loads((V3 / "herdr-tui/.config/herdr/config.toml").read_text())
+        config = tomllib.loads((ROOT / "stow/herdr-tui/.config/herdr/config.toml").read_text())
         self.assertIs(config["onboarding"], False)
         self.assertEqual(config["keys"]["prefix"], "ctrl+s")
         self.assertEqual(config["theme"]["name"], "gruvbox")
         self.assertEqual(config["keys"]["command"][0]["command"], "lazygit")
-        self.assertEqual(sorted(p.name for p in (V3 / "herdr-tui/.config/herdr").iterdir()),
+        self.assertEqual(sorted(p.name for p in (ROOT / "stow/herdr-tui/.config/herdr").iterdir()),
                          ["config.toml"])
 
     @unittest.skipIf(tomllib is None, "Python 3.11+ is required for TOML validation")
     def test_yazi_openers_and_markdown_rules(self):
-        config = tomllib.loads((V3 / "yazi/.config/yazi/yazi.toml").read_text())
+        config = tomllib.loads((ROOT / "stow/yazi/.config/yazi/yazi.toml").read_text())
         self.assertEqual(config["opener"]["edit"][0]["run"], "zed %s")
         lectio = config["opener"]["lectio"][0]
         self.assertEqual(lectio["run"], "lectio --term %s")
@@ -82,7 +82,7 @@ class PackageTests(unittest.TestCase):
             {"url": "*.md", "use": ["lectio", "edit"]},
             {"mime": "text/markdown", "use": ["lectio", "edit"]},
         ])
-        self.assertEqual(sorted(p.name for p in (V3 / "yazi/.config/yazi").iterdir()),
+        self.assertEqual(sorted(p.name for p in (ROOT / "stow/yazi/.config/yazi").iterdir()),
                          ["yazi.toml"])
 
     @unittest.skipUnless(shutil.which("stow"), "GNU Stow is required")
@@ -90,14 +90,14 @@ class PackageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory)
             env = dict(os.environ, HOME=directory)
-            command = ["stow", "--no-folding", "-d", str(V3), "-t", directory]
+            command = ["stow", "--no-folding", "-d", str(ROOT / "stow"), "-t", directory]
             subprocess.run(command + ["zed"], env=env, check=True, capture_output=True)
             zed = target / ".config/zed"
             self.assertFalse(zed.is_symlink())
             self.assertEqual(sorted(p.name for p in zed.iterdir()),
                              ["keymap.json", "settings.json"])
             for name in ("keymap.json", "settings.json"):
-                self.assertEqual((zed / name).resolve(), V3 / "zed/.config/zed" / name)
+                self.assertEqual((zed / name).resolve(), ROOT / "stow/zed/.config/zed" / name)
             settings = json.loads((zed / "settings.json").read_text())
             self.assertEqual(settings["base_keymap"], "JetBrains")
             keymap = json.loads((zed / "keymap.json").read_text())
@@ -112,9 +112,9 @@ class PackageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory)
             app = target / ".config/herdr-app"
-            source = V3 / "herdr-app/.config/herdr-app"
+            source = ROOT / "stow/herdr-app/.config/herdr-app"
             env = dict(os.environ, HOME=directory)
-            command = ["stow", "--no-folding", "-d", str(V3), "-t", directory]
+            command = ["stow", "--no-folding", "-d", str(ROOT / "stow"), "-t", directory]
             expected = {
                 "keys.json", "settings.json", "themes/gruvbox.json", "layouts/main-pi.json",
                 "mods/agents-pi/main.js", "mods/agents-pi/mod.json",
@@ -149,7 +149,7 @@ class PackageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             config_home = Path(directory)
             (config_home / "herdr").mkdir()
-            shutil.copy(V3 / "herdr-tui/.config/herdr/config.toml", config_home / "herdr")
+            shutil.copy(ROOT / "stow/herdr-tui/.config/herdr/config.toml", config_home / "herdr")
             env = dict(os.environ, HOME=directory, XDG_CONFIG_HOME=directory)
             result = subprocess.run(["herdr", "config", "check"], env=env,
                                     capture_output=True, text=True, timeout=10)
@@ -169,7 +169,7 @@ class PackageTests(unittest.TestCase):
                 ).stdout.strip()
             try:
                 run("-f", "/dev/null", "new-session", "-d", "-s", "v3check")
-                run("source-file", str(V3 / "tmux" / ".tmux.conf"))
+                run("source-file", str(ROOT / "stow/tmux" / ".tmux.conf"))
                 self.assertEqual(run("show-options", "-gv", "prefix"), "C-s")
                 self.assertEqual(run("show-options", "-gv", "status"), "2")
                 self.assertEqual(run("show-options", "-gv", "mouse"), "on")
@@ -177,11 +177,13 @@ class PackageTests(unittest.TestCase):
                 subprocess.run(command + ["kill-server"], env=env, capture_output=True)
 
     def test_no_copied_zshrc_or_absolute_home_paths(self):
-        self.assertFalse((V3 / "zsh" / ".zshrc").exists())
-        for path in V3.rglob("*"):
-            if path.is_file() and "__pycache__" not in path.parts:
-                if b"/" + b"home/" in path.read_bytes():
-                    self.fail(f"Absolute home path in {path.relative_to(V3)}")
+        self.assertFalse((ROOT / "stow/zsh" / ".zshrc").exists())
+        self.assertNotIn(b"/" + b"home/", (ROOT / "setup.sh").read_bytes())
+        for area in ("scripts", "stow", "templates", "desktop", "distro", "docs", "tests"):
+            for path in (ROOT / area).rglob("*"):
+                if path.is_file() and "__pycache__" not in path.parts:
+                    if b"/" + b"home/" in path.read_bytes():
+                        self.fail(f"Absolute home path in {path.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

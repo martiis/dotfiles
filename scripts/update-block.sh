@@ -32,7 +32,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 usage() {
-  printf '%s\n' 'Usage: bash v3/setup.sh update-block --file FILE --block BODYFILE [--position append|prepend] [--initial-file FILE] [--backup-dir DIR] [--apply]' \
+  printf '%s\n' 'Usage: bash setup.sh update-block --file FILE --block BODYFILE [--position append|prepend] [--initial-file FILE] [--backup-dir DIR] [--apply]' \
     'Default: preview only. --apply writes changes with a private local backup.'
 }
 
@@ -69,7 +69,7 @@ done
 [[ -f "$body_file" && -r "$body_file" ]] || fail 'Block body must be a readable regular file.'
 
 script=$(realpath -- "${BASH_SOURCE[0]}")
-repository=$(CDPATH= cd -- "$(dirname -- "$script")/../.." && pwd -P)
+repository=$(CDPATH= cd -- "$(dirname -- "$script")/.." && pwd -P)
 resolved=$(realpath -m -- "$target")
 case "$resolved" in
   "$repository"|"$repository"/*) fail 'Refusing a target inside the dotfiles repository.' ;;
