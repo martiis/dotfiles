@@ -23,8 +23,10 @@ class ThemeTest(unittest.TestCase):
         for name in ('HYPRLAND_INSTANCE_SIGNATURE', 'WAYLAND_DISPLAY', 'DISPLAY'):
             self.env.pop(name, None)
         for name in ('waybar/style.css', 'waybar/mocha.css', 'waybar/gruvbox.css',
-                     'wofi/style.css', 'hypr/wallpapers/japan-alley.png',
-                     'hypr/wallpapers/cool.jpg'):
+                     'wofi/style.css',
+                     'hypr/wallpapers/observatory-blue-hour.jpg',
+                     'hypr/wallpapers/observatory-latte.jpg', 'hypr/wallpapers/observatory-gruvbox-dark.jpg',
+                     'hypr/wallpapers/observatory-gruvbox-light.jpg'):
             path = self.root / 'config' / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.touch()
@@ -126,7 +128,7 @@ class ThemeTest(unittest.TestCase):
         config = (state / 'gruvbox/hyprpaper.conf').read_text()
         self.assertIn('monitor =\n', config)
         self.assertIn('fit_mode = cover', config)
-        self.assertIn(str(self.root / 'config/hypr/wallpapers/cool.jpg'), config)
+        self.assertIn(str(self.root / 'config/hypr/wallpapers/observatory-gruvbox-dark.jpg'), config)
         css = (state / 'gruvbox/wofi.css').read_text()
         self.assertLess(css.index((self.root / 'config/wofi/style.css').as_uri()),
                         css.index((self.root / 'config/waybar/gruvbox.css').as_uri()))
@@ -145,7 +147,7 @@ class ThemeTest(unittest.TestCase):
         self.assertEqual(self.run_theme('set', 'gruvbox').returncode, 0)
         self.assertEqual(self.run_theme('set', 'gruvbox').returncode, 0)
         self.assertEqual(len(self.calls()), 2)
-        self.assertIn(',' + str(self.root / 'config/hypr/wallpapers/cool.jpg') + ',cover', self.calls()[0])
+        self.assertIn(',' + str(self.root / 'config/hypr/wallpapers/observatory-gruvbox-dark.jpg') + ',cover', self.calls()[0])
         self.assertIn("'reload'", self.calls()[1])
         self.assertEqual(self.run_theme('current').stdout.strip(), 'gruvbox')
 
@@ -322,25 +324,25 @@ class ThemeTest(unittest.TestCase):
         self.assertFalse((self.root / 'state/dotfiles-theme/wallpaper').exists())
 
     def test_wallpaper_reset_uses_current_theme(self):
-        self.mock_command('wofi', "print(next(line for line in sys.stdin.read().splitlines() if ':text:Japan Alley' in line))\n")
+        self.mock_command('wofi', "print(next(line for line in sys.stdin.read().splitlines() if ':text:Observatory Latte' in line))\n")
         self.assertEqual(self.run_theme('wallpaper').returncode, 0)
         self.assertEqual(self.run_theme('set', 'gruvbox').returncode, 0)
         self.env['HYPRLAND_INSTANCE_SIGNATURE'] = 'test-session'
         self.mock_command('hyprctl', "with open(os.environ['CALLS'], 'a') as f: f.write(repr(sys.argv) + '\\n')\n")
         self.mock_command('wofi', "print('Use theme wallpaper')\n")
         self.assertEqual(self.run_theme('wallpaper').returncode, 0)
-        self.assertIn('cool.jpg', self.calls()[0])
+        self.assertIn('observatory-gruvbox-dark.jpg', self.calls()[0])
         self.assertFalse((self.root / 'state/dotfiles-theme/wallpaper').exists())
         self.mock_command('hyprpaper', 'sys.exit(0)\n')
         self.assertEqual(self.run_theme('hyprpaper').returncode, 0)
-        self.assertIn('cool.jpg', (self.root / 'state/dotfiles-theme/gruvbox/hyprpaper.conf').read_text())
+        self.assertIn('observatory-gruvbox-dark.jpg', (self.root / 'state/dotfiles-theme/gruvbox/hyprpaper.conf').read_text())
 
     def test_wallpaper_rejects_unoffered_output_and_failed_ipc(self):
         self.env['HYPRLAND_INSTANCE_SIGNATURE'] = 'test-session'
         self.mock_command('hyprctl', "print('failed wallpaper', file=sys.stderr)\nsys.exit(1)\n")
         self.mock_command('wofi', "print('/tmp/other.png')\n")
         self.assertEqual(self.run_theme('wallpaper').returncode, 0)
-        self.mock_command('wofi', "print(next(line for line in sys.stdin.read().splitlines() if ':text:Cool' in line))\n")
+        self.mock_command('wofi', "print(next(line for line in sys.stdin.read().splitlines() if ':text:Observatory Latte' in line))\n")
         result = self.run_theme('wallpaper')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('failed wallpaper', result.stderr)
@@ -352,11 +354,11 @@ class ThemeTest(unittest.TestCase):
         (state / 'wallpaper').write_text('../outside.png')
         self.mock_command('hyprpaper', 'sys.exit(0)\n')
         self.assertEqual(self.run_theme('hyprpaper').returncode, 0)
-        self.assertIn('japan-alley.png', (state / 'mocha/hyprpaper.conf').read_text())
+        self.assertIn('observatory-blue-hour.jpg', (state / 'mocha/hyprpaper.conf').read_text())
 
     def test_wallpaper_selection_disappearing_while_menu_open(self):
-        image = self.root / 'config/hypr/wallpapers/cool.jpg'
-        self.mock_command('wofi', "lines = sys.stdin.read().splitlines()\nline = next(line for line in lines if ':text:Cool' in line)\nos.unlink(os.path.join(os.environ['XDG_CONFIG_HOME'], 'hypr/wallpapers/cool.jpg'))\nprint(line)\n")
+        image = self.root / 'config/hypr/wallpapers/observatory-latte.jpg'
+        self.mock_command('wofi', "lines = sys.stdin.read().splitlines()\nline = next(line for line in lines if ':text:Observatory Latte' in line)\nos.unlink(os.path.join(os.environ['XDG_CONFIG_HOME'], 'hypr/wallpapers/observatory-latte.jpg'))\nprint(line)\n")
         self.env['HYPRLAND_INSTANCE_SIGNATURE'] = 'test-session'
         self.assertEqual(self.run_theme('wallpaper').returncode, 0)
         self.assertFalse(image.exists())

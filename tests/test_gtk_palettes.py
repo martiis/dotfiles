@@ -40,8 +40,8 @@ class GtkPalettesTest(unittest.TestCase):
                 shutil.copytree(CONFIG / app, config / app)
             wallpapers = config / 'hypr/wallpapers'
             wallpapers.mkdir(parents=True)
-            for name in ('japan-alley.png', 'cool.jpg'):
-                (wallpapers / name).touch()
+            for image in (CONFIG / 'hypr/wallpapers').glob('observatory-*.jpg'):
+                (wallpapers / image.name).touch()
             env = {**os.environ, 'HOME': temp, 'XDG_CONFIG_HOME': str(config),
                    'XDG_STATE_HOME': temp, 'NO_AT_BRIDGE': '1',
                    'HERDR_APP_HOME': str(Path(temp) / 'herdr-app'),

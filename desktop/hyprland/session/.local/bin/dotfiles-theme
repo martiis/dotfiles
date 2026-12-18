@@ -67,8 +67,11 @@ def publish(theme):
 
 
 def wallpaper(theme):
-    name = 'cool.jpg' if theme.startswith('gruvbox') else 'japan-alley.png'
-    return CONFIG / 'hypr/wallpapers' / name
+    if theme.startswith('gruvbox'):
+        view = 'gruvbox-light' if light(theme) else 'gruvbox-dark'
+    else:
+        view = 'latte' if light(theme) else 'blue-hour'
+    return CONFIG / 'hypr/wallpapers' / f'observatory-{view}.jpg'
 
 
 def available_wallpapers():

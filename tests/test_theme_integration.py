@@ -20,7 +20,8 @@ class ThemeIntegrationTest(unittest.TestCase):
         self.bin.mkdir()
         for name in ('dotfiles-theme', 'dotfiles_app_themes.py', 'dotfiles_editor_themes.py', 'dotfiles_zed_theme.py'):
             (self.bin / name).symlink_to(SESSION / '.local/bin' / name)
-        for name in ('waybar/style.css', 'wofi/style.css', 'hypr/wallpapers/japan-alley.png', 'hypr/wallpapers/cool.jpg'):
+        for name in ('waybar/style.css', 'wofi/style.css', 'hypr/wallpapers/observatory-blue-hour.jpg',
+                     'hypr/wallpapers/observatory-gruvbox-dark.jpg'):
             path = self.config / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.touch()

@@ -51,7 +51,7 @@ class LockThemeTest(unittest.TestCase):
                            '$mauve = rgb(000005)', '$mauveAlpha = 000005',
                            '$yellow = rgb(000006)', '$red = rgb(000007)'):
             self.assertIn(assignment, config)
-        self.assertIn('path = $HOME/.config/hypr/wallpapers/black-hole.png', config)
+        self.assertIn('path = $HOME/.config/hypr/wallpapers/observatory-blue-hour.jpg', config)
         self.assertIn('size = 400, 80', config)
         self.assertFalse(Path(args[1]).exists())
 
