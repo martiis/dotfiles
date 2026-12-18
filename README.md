@@ -12,7 +12,8 @@ bash setup.sh
 
 On Arch, install GNU Stow first with `sudo pacman -S stow`. On Ubuntu, setup
 can install it for you. See the [setup guide](docs/setup.md) for what the
-installer changes and how to undo it.
+installer changes and how to undo it. See [AGENTS.md](AGENTS.md) for
+repository rules and verification commands.
 
 ## Move existing v3 links
 

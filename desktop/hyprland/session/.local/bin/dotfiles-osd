@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+import os
+from pathlib import Path
+import re
+import shutil
+import socket
+import subprocess
+import sys
+
+
+def run(command):
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=1, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return ''
+    return result.stdout.strip() if result.returncode == 0 else ''
+
+
+def message(client, icon, text):
+    run([client, f'--custom-icon={icon}', f'--custom-message={text}'])
+
+
+def progress(client, icon, value):
+    run([client, f'--custom-icon={icon}', f'--custom-progress={min(value, 100) / 100}',
+         f'--custom-progress-text={value}%'])
+
+
+def audio_osd(client, kind):
+    microphone = kind == 'microphone'
+    device = '@DEFAULT_AUDIO_SOURCE@' if microphone else '@DEFAULT_AUDIO_SINK@'
+    text = run(['wpctl', 'get-volume', device])
+    icon = 'microphone-sensitivity' if microphone else 'audio-volume'
+    if '[MUTED]' in text:
+        message(client, f'{icon}-muted-symbolic', 'Microphone muted' if microphone else 'Muted')
+        return
+    match = re.search(r'Volume:\s*([0-9]+(?:\.[0-9]+)?)', text)
+    if match:
+        value = round(float(match.group(1)) * 100)
+        level = 'low' if value < 34 else 'medium' if value < 67 else 'high'
+        progress(client, f'{icon}-{level}-symbolic', value)
+
+
+def watch_layout(client, events):
+    last = None
+    for event in events:
+        if not event.startswith('activelayout>>'):
+            continue
+        _, separator, layout = event.removeprefix('activelayout>>').strip().partition(',')
+        if separator and layout and layout != last:
+            last = layout
+            message(client, 'input-keyboard-symbolic', layout)
+
+
+def main(kind):
+    client = shutil.which('swayosd-client')
+    if not client:
+        return
+    if kind in ('volume', 'microphone'):
+        audio_osd(client, kind)
+    elif kind == 'brightness':
+        text = run(['brightnessctl', '--class=backlight', '-m'])
+        match = re.search(r',(\d+)%,', text)
+        if match:
+            progress(client, 'display-brightness-symbolic', int(match.group(1)))
+    elif kind == 'watch-layout':
+        runtime = os.environ.get('XDG_RUNTIME_DIR')
+        instance = os.environ.get('HYPRLAND_INSTANCE_SIGNATURE')
+        if not runtime or not instance:
+            return
+        path = Path(runtime) / 'hypr' / instance / '.socket2.sock'
+        try:
+            with socket.socket(socket.AF_UNIX) as connection:
+                connection.connect(str(path))
+                with connection.makefile(encoding='utf-8', errors='replace') as events:
+                    watch_layout(client, events)
+        except OSError:
+            return
+
+
+if __name__ == '__main__' and len(sys.argv) == 2:
+    main(sys.argv[1])
