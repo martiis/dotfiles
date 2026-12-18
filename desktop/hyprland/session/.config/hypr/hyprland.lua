@@ -52,12 +52,14 @@ hl.bind("SUPER + SHIFT + V", hl.dsp.exec_cmd([[selection=$(cliphist list | wofi 
     [ -n "$selection" ] && file=$(mktemp) && trap 'rm -f -- "$file"' EXIT &&
     printf '%s\n' "$selection" | cliphist decode > "$file" && wl-copy < "$file"]]))
 hl.bind("SUPER + F", hl.dsp.window.fullscreen({ mode = "maximized" }))
+hl.bind("SUPER + SHIFT + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
 hl.bind("SUPER + P", hl.dsp.window.pseudo())
 hl.bind("SUPER + J", hl.dsp.layout("togglesplit"))
 local function screenshot(geometry_cmd)
     return hl.dsp.exec_cmd('geometry=$(' .. geometry_cmd .. ') && [ -n "$geometry" ] && ' ..
         'directory="$(xdg-user-dir PICTURES)/Hyprshot" && mkdir -p -- "$directory" && ' ..
-        'GRIM_DEFAULT_DIR="$directory" grim -g "$geometry"')
+        'file="$directory/$(date +%Y%m%d_%H%M%S).png" && ' ..
+        'grim -g "$geometry" - | tee -- "$file" | wl-copy --type image/png')
 end
 
 hl.bind("PRINT", screenshot("slurp"))
