@@ -33,6 +33,13 @@ hl.config({
     },
 })
 
+hl.animation({ leaf = "windows", enabled = true, speed = 2.2, bezier = "default" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.4, bezier = "default" })
+hl.animation({ leaf = "workspaces", enabled = true, speed = 1.8, bezier = "default" })
+hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 1.8, bezier = "default" })
+hl.animation({ leaf = "layers", enabled = true, speed = 2, bezier = "default" })
+hl.animation({ leaf = "fade", enabled = true, speed = 1.6, bezier = "default" })
+
 hl.window_rule({ name = "suppress-maximize-events", match = { class = ".*" }, suppress_event = "maximize" })
 hl.window_rule({
     name = "fix-xwayland-drags",
