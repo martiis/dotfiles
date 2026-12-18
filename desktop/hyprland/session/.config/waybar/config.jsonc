@@ -16,7 +16,12 @@
     "network",
     "pulseaudio",
     "battery",
+    "tray",
   ],
+  "tray": {
+    "icon-size": 16,
+    "spacing": 8,
+  },
   "custom/arch": {
     "format": "<span></span>",
   },

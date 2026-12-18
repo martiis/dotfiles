@@ -9,7 +9,7 @@ hl.config({
         gaps_out = 5,
         border_size = 2,
         col = {
-            active_border = { colors = { "rgba(33ccffee)", "rgba(00ff99ee)" }, angle = 45 },
+            active_border = { colors = { "rgba(cba6f7ee)", "rgba(89b4faee)" }, angle = 45 },
             inactive_border = "rgba(595959aa)",
         },
         layout = "dwindle",
@@ -20,6 +20,11 @@ hl.config({
         blur = { enabled = true, size = 3, passes = 1 },
     },
     dwindle = { preserve_split = true },
+    misc = {
+        disable_hyprland_logo = true,
+        disable_splash_rendering = true,
+        force_default_wallpaper = 0,
+    },
     input = {
         kb_layout = "us,lt",
         kb_options = "grp:alt_shift_toggle",
@@ -27,6 +32,15 @@ hl.config({
         touchpad = { natural_scroll = true },
     },
 })
+
+hl.window_rule({ name = "suppress-maximize-events", match = { class = ".*" }, suppress_event = "maximize" })
+hl.window_rule({
+    name = "fix-xwayland-drags",
+    match = { class = "^$", title = "^$", xwayland = true, float = true, fullscreen = false, pin = false },
+    no_focus = true,
+})
+hl.window_rule({ name = "float-pavucontrol", match = { class = "^org.pulseaudio.pavucontrol$" }, float = true })
+hl.window_rule({ name = "float-polkit-agent", match = { class = "^org.hyprland.polkit-agent$" }, float = true })
 
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 
