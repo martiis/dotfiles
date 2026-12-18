@@ -40,6 +40,7 @@ on the session.
 | Super+Space | Open the application launcher |
 | Super+Shift+Space | Open System Actions, including Theme and Wallpaper |
 | Super+/ | Open the searchable Hyprland shortcut guide |
+| Super+grave | Open the workspace map |
 | Super+N | Toggle the notification center |
 | Super+L | Lock the screen |
 | Super+M | Open the power menu. Choose Logout to return to the login screen. |
@@ -51,6 +52,9 @@ last until the next scheduled change or until you resume the schedule.
 
 Click the Arch logo for a read-only, searchable list of shortcuts. Waybar shows
 audio input and screen-sharing indicators only while they are active.
+
+The workspace map uses Quickshell. Install it through the
+Hyprland package setup above. Press Super+grave to toggle the workspace map.
 
 The Wi-Fi picker uses NetworkManager. On a fresh setup, it needs a running
 `NetworkManager.service`.

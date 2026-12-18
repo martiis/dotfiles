@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+import json
+import subprocess
+
+
+def query(name):
+    return json.loads(subprocess.check_output(['hyprctl', '-j', name], text=True))
+
+
+def dimensions(monitor):
+    width, height = monitor['width'], monitor['height']
+    if monitor['transform'] % 2:
+        width, height = height, width
+    return width / monitor['scale'], height / monitor['scale']
+
+
+def window_geometry(client, monitor):
+    width, height = dimensions(monitor)
+    x, y = client['at']
+    w, h = client['size']
+    left = max(0, min(1, (x - monitor['x']) / width))
+    top = max(0, min(1, (y - monitor['y']) / height))
+    right = max(0, min(1, (x + w - monitor['x']) / width))
+    bottom = max(0, min(1, (y + h - monitor['y']) / height))
+    return {'app': client['class'], 'address': client['address'], 'x': left, 'y': top, 'w': right - left, 'h': bottom - top}
+
+
+def main():
+    monitors = query('monitors')
+    workspaces = query('workspaces')
+    clients = query('clients')
+    focused = next(monitor for monitor in monitors if monitor['focused'])
+    by_name = {monitor['name']: monitor for monitor in monitors}
+    existing = {workspace['id']: workspace for workspace in workspaces
+                if (workspace['id'] > 0 or workspace['id'] < -1)
+                and workspace['name'] != 'special' and not workspace['name'].startswith('special:')}
+    result = []
+    for workspace_id in sorted(set(range(1, 5)) | existing.keys()):
+        workspace = existing.get(workspace_id)
+        monitor = by_name[workspace['monitor']] if workspace else focused
+        width, height = dimensions(monitor)
+        result.append({
+            'id': workspace_id,
+            'name': workspace['name'] if workspace else str(workspace_id),
+            'selector': f"name:{workspace['name']}" if workspace_id < 0 else str(workspace_id),
+            'aspect': width / height,
+            'windows': [window_geometry(client, monitor) for client in clients
+                        if client['workspace']['id'] == workspace_id],
+        })
+    print(json.dumps({'monitor': focused['name'], 'active': focused['activeWorkspace']['id'],
+                      'workspaces': result}))
+
+
+if __name__ == '__main__':
+    main()

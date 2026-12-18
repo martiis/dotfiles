@@ -55,6 +55,7 @@ hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 1.8, bezier = 
 hl.animation({ leaf = "layers", enabled = true, speed = 2, bezier = "default" })
 hl.animation({ leaf = "fade", enabled = true, speed = 1.6, bezier = "default" })
 
+hl.layer_rule({ name = "workspace-map-blur", match = { namespace = "^dotfiles-workspace-map$" }, blur = true })
 hl.layer_rule({ name = "instant-quick-settings", match = { namespace = "^dotfiles-quick-settings$" }, no_anim = true })
 
 hl.window_rule({ name = "suppress-maximize-events", match = { class = ".*" }, suppress_event = "maximize" })
@@ -106,6 +107,7 @@ hl.bind("SUPER + E", hl.dsp.exec_cmd("nautilus"), { description = "Open file man
 hl.bind("SUPER + SPACE", hl.dsp.exec_cmd([["$HOME/.local/bin/dotfiles-theme" wofi --show drun]]), { description = "Open applications" })
 hl.bind("SUPER + SHIFT + SPACE", hl.dsp.exec_cmd('"$HOME/.local/bin/dotfiles-quick-settings" --menu'), { description = "Quick settings" })
 hl.bind("SUPER + slash", hl.dsp.exec_cmd('"$HOME/.local/bin/dotfiles-shortcuts"'), { description = "Open shortcut guide" })
+hl.bind("SUPER + grave", hl.dsp.exec_cmd("qs ipc -c workspace-map call overview dismiss 2>/dev/null || qs -c workspace-map --no-duplicate"), { description = "Toggle workspace map" })
 hl.bind("SUPER + N", hl.dsp.exec_cmd("swaync-client --toggle-panel"), { description = "Toggle notification center" })
 hl.bind("SUPER + B", hl.dsp.exec_cmd("firefox --new-window about:blank"), { description = "Open a new Firefox window" })
 hl.bind("SUPER + SHIFT + V", hl.dsp.exec_cmd([[selection=$(cliphist list | "$HOME/.local/bin/dotfiles-theme" wofi --dmenu --prompt "Clipboard") &&
