@@ -49,7 +49,7 @@ window {
 }
 
 #input * {
-  outline: 4px solid @bar_alert!important;
+  outline: 4px solid @bar_alert;
 }
 
 #text {
@@ -72,9 +72,9 @@ window {
 }
 
 #entry:selected #text {
-  color: @bar_accent;
+  color: @bar_text;
 }
 
 #entry:drop(active) {
-  background-color: @bar_accent!important;
+  background-color: @bar_accent;
 }

@@ -1,29 +1,10 @@
-@define-color rosewater #f5e0dc;
-@define-color flamingo #f2cdcd;
-@define-color pink #f5c2e7;
-@define-color mauve #cba6f7;
-@define-color red #f38ba8;
-@define-color maroon #eba0ac;
-@define-color peach #fab387;
-@define-color yellow #f9e2af;
-@define-color green #a6e3a1;
-@define-color teal #94e2d5;
-@define-color sky #89dceb;
-@define-color sapphire #74c7ec;
-@define-color blue #89b4fa;
-@define-color lavender #b4befe;
-@define-color text #cdd6f4;
-@define-color subtext1 #bac2de;
-@define-color subtext0 #a6adc8;
-@define-color overlay2 #9399b2;
-@define-color overlay1 #7f849c;
-@define-color overlay0 #6c7086;
-@define-color surface2 #585b70;
-@define-color surface1 #45475a;
-@define-color surface0 #313244;
-@define-color base #1e1e2e;
-@define-color mantle #181825;
-@define-color crust #11111b;
+@define-color bar_bg #1e1e2e;
+@define-color bar_edge #313244;
+@define-color bar_text #cdd6f4;
+@define-color bar_muted #bac2de;
+@define-color bar_accent #b4befe;
+@define-color bar_brand #89b4fa;
+@define-color bar_alert #f38ba8;
 
 * {
     font-family: "MesloLGS Nerd Font", monospace;
@@ -39,9 +20,9 @@
 }
 
 .notification {
-    background: @mantle;
+    background: @bar_bg;
     border-radius: 12px;
-    border: 1px solid @surface1;
+    border: 1px solid @bar_edge;
     padding: 0;
     margin: 8px 0;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
@@ -58,12 +39,12 @@
 }
 
 .notification-default-action:hover {
-    background: @surface0;
+    background: @bar_edge;
 }
 
 .close-button {
-    background: @surface1;
-    color: @subtext1;
+    background: @bar_edge;
+    color: @bar_muted;
     border-radius: 50%;
     padding: 2px;
     margin: 10px;
@@ -72,8 +53,8 @@
 }
 
 .close-button:hover {
-    background: @red;
-    color: @crust;
+    background: @bar_alert;
+    color: @bar_bg;
 }
 
 .image {
@@ -82,56 +63,56 @@
 }
 
 .app-name {
-    color: @lavender;
+    color: @bar_accent;
     font-size: 12px;
     font-weight: bold;
     letter-spacing: 1px;
 }
 
 .summary {
-    color: @text;
+    color: @bar_text;
     font-size: 15px;
     font-weight: bold;
     margin-top: 2px;
 }
 
 .body {
-    color: @subtext0;
+    color: @bar_muted;
     margin-top: 4px;
 }
 
 .time {
-    color: @overlay0;
+    color: @bar_muted;
     font-size: 11px;
 }
 
 .notification.critical {
-    border: 1px solid @red;
+    border: 1px solid @bar_alert;
 }
 
 .notification.critical .app-name {
-    color: @red;
+    color: @bar_alert;
 }
 
 .notification-action {
-    background: @surface0;
-    color: @text;
+    background: @bar_edge;
+    color: @bar_text;
     border-radius: 8px;
-    border: 1px solid @surface1;
+    border: 1px solid @bar_edge;
     margin: 4px;
     padding: 6px 12px;
 }
 
 .notification-action:hover {
-    background: @lavender;
-    color: @crust;
+    background: @bar_accent;
+    color: @bar_bg;
 }
 
 .control-center {
     --notification-icon-size: 32px;
     --notification-app-icon-size: 12px;
-    background: @mantle;
-    border: 1px solid @surface0;
+    background: @bar_bg;
+    border: 1px solid @bar_edge;
     border-radius: 16px;
     padding: 14px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
@@ -144,7 +125,7 @@
 
 .control-center .notification-group:focus .notification:not(.critical),
 .control-center .notification-row:focus .notification:not(.critical) {
-    border-color: @lavender;
+    border-color: @bar_accent;
 }
 
 .control-center .notification-row {
@@ -152,7 +133,7 @@
 }
 
 .control-center .notification .time {
-    color: @subtext1;
+    color: @bar_muted;
     margin-left: 8px;
 }
 
@@ -178,52 +159,52 @@
 
 .control-center .notification {
     margin: 2px 0;
-    background: @surface0;
+    background: @bar_edge;
     box-shadow: none;
 }
 
 .control-center .notification-default-action:hover {
-    background: @surface1;
+    background: @bar_edge;
 }
 
 .control-center .widget-title {
-    color: @text;
+    color: @bar_text;
     font-size: 18px;
     font-weight: bold;
     margin: 6px 8px 10px 8px;
 }
 
 .control-center .widget-title > button {
-    background: @surface0;
-    color: @red;
+    background: @bar_edge;
+    color: @bar_alert;
     border-radius: 8px;
     padding: 6px 16px;
     border: none;
 }
 
 .control-center .widget-title > button:hover {
-    background: @red;
-    color: @crust;
+    background: @bar_alert;
+    color: @bar_bg;
 }
 
 .widget-dnd {
-    background: @surface0;
+    background: @bar_edge;
     border-radius: 10px;
     margin: 6px 0;
     padding: 8px 14px;
-    color: @text;
+    color: @bar_text;
 }
 
 .widget-dnd > switch {
-    background: @surface1;
+    background: @bar_edge;
     border-radius: 8px;
 }
 
 .widget-dnd > switch:checked {
-    background: @lavender;
+    background: @bar_accent;
 }
 
 .widget-dnd > switch slider {
-    background: @text;
+    background: @bar_text;
     border-radius: 6px;
 }

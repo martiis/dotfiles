@@ -38,7 +38,7 @@ on the session.
 | Super+Enter | Open Alacritty |
 | Super+Shift+Enter | Open Herdr App if installed |
 | Super+Space | Open the application launcher |
-| Super+Shift+Space | Open System Actions for power profiles, Keep Awake, Wi-Fi, Bluetooth, System Monitor, theme, wallpaper, Night Light, and session power actions |
+| Super+Shift+Space | Open System Actions, including Theme and Wallpaper |
 | Super+/ | Open the searchable Hyprland shortcut guide |
 | Super+N | Toggle the notification center |
 | Super+L | Lock the screen |
@@ -59,17 +59,51 @@ To go back, select GNOME at your next login.
 
 ## Choose a theme
 
-The shared theme controls Waybar, Wofi, including System Actions, and
-Hyprpaper. Mocha is the default. Open System Actions with Super+Shift+Space and
-select Theme to choose Mocha or Gruvbox. The choice persists across sessions.
-Select Wallpaper to choose an override that persists across theme changes and
-logins. Select Use theme wallpaper to clear the override.
+Press Super+Shift+Space, then choose **Theme**. Catppuccin offers Latte,
+Frappé, Macchiato, and Mocha. Gruvbox offers light and dark palettes in soft,
+medium, and hard contrast. Choose Gruvbox Light or Gruvbox Dark for medium
+contrast. Mocha is the default until you choose another theme.
 
-After updating the checkout, run `bash setup.sh hyprland --apply` to relink the
-session files, then start a fresh Hyprland session. To switch back, use the
-Theme menu or run `~/.local/bin/dotfiles-theme set mocha`. Use `set gruvbox`
-to select Gruvbox from the command line. Quick Settings, notifications, the
-lock screen, and the terminal are not controlled by this theme.
+To keep the same desktop background across theme changes and logins, choose
+**Wallpaper** in System Actions. Choose **Use theme wallpaper** to clear the
+override.
+
+After updating the checkout, run `bash setup.sh hyprland --apply` to link new
+session files. Start a fresh Hyprland session to use the updated startup rules.
+You can also switch from a terminal:
+
+```sh
+~/.local/bin/dotfiles-theme set gruvbox-light-hard
+~/.local/bin/dotfiles-theme current  # prints gruvbox-light-hard
+~/.local/bin/dotfiles-theme set mocha
+```
+
+Waybar, notifications, and window borders refresh when you switch. Wofi,
+Quick Settings, and the lock screen read the palette when they open. The lock
+screen keeps its own wallpaper. The volume and brightness overlay and the
+Tailscale tray icon pick up the change the next time their services start.
+
+Super+Enter opens Alacritty with the selected terminal colors. The Wi-Fi and
+Bluetooth pickers and System Monitor use that terminal too. System Monitor
+copies your btop preferences into a temporary config so it can use terminal
+colors. Changes made inside that btop session do not persist. To use your
+usual terminal settings instead, run `alacritty` directly.
+
+New tmux servers load the palette from the shared tmux config. In an existing
+server, use your tmux reload binding or run `tmux source-file ~/.tmux.conf`.
+Run `dotfiles-herdr` for the themed Herdr TUI. Yazi can use terminal colors;
+its own themes and plugins stay under your control.
+
+For exact colors in Herdr App or Zed, select the generated theme once in the
+app's theme picker: `dotfiles` in Herdr App or `Dotfiles` in Zed. Reopen the
+app if it still shows the previous colors. Existing custom files named
+`themes/dotfiles.json` take precedence. Without the opt-in, Herdr App keeps
+its Gruvbox theme and the shared Zed config uses Gruvbox Light or Dark.
+
+The picker also sets the account's light or dark preference. Apps such as
+Nautilus and browsers can follow that preference without adopting the palette.
+Browser profiles are not modified. To refresh desktop colors without changing
+the wallpaper, run `dotfiles-theme set "$(dotfiles-theme current)" --reapply`.
 
 ## Keep machine settings local
 

@@ -22,6 +22,15 @@ def load_script():
 
 
 class QuickSettingsTest(unittest.TestCase):
+    def test_selected_theme_colors_and_missing_state_fallback(self):
+        panel = load_script()
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {'XDG_STATE_HOME': directory}):
+            self.assertEqual(panel.theme_colors(), b'')
+            path = Path(directory) / 'dotfiles-theme/current/quick-settings.css'
+            path.parent.mkdir(parents=True)
+            path.write_text('@define-color bar_bg #123456;\n')
+            self.assertEqual(panel.theme_colors(), b'@define-color bar_bg #123456;\n')
+
     def test_power_shortcuts_dispatch_only_supported_actions(self):
         helper = SCRIPT.with_name('dotfiles-hypr-power')
         with tempfile.TemporaryDirectory() as directory:
@@ -111,6 +120,22 @@ class QuickSettingsTest(unittest.TestCase):
             panel.system_menu()
             launch.assert_called_once_with(panel.BLUETOOTH_COMMAND, start_new_session=True)
 
+    def test_wifi_uses_terminal_defaults_and_contrasting_selection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            menu = root / SCRIPT.name
+            menu.write_bytes(SCRIPT.read_bytes())
+            launcher = root / 'dotfiles-float-tui'
+            launcher.write_text('#!/bin/sh\nprintf "%s\\n" "$NEWT_COLORS"\n')
+            launcher.chmod(0o755)
+            result = subprocess.run(['python3', str(menu), '--wifi'], capture_output=True, text=True, timeout=5)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            colors = dict(item.split('=') for item in result.stdout.strip().split(';'))
+            for role in ('root', 'window', 'listbox', 'textbox', 'label', 'title'):
+                self.assertEqual(colors[role], 'default,default')
+            self.assertEqual(colors['actlistbox'], 'black,cyan')
+            self.assertEqual(colors['actsellistbox'], 'black,cyan')
+
     def test_network_pickers_launch_with_hyprlands_limited_path(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -125,11 +150,11 @@ class QuickSettingsTest(unittest.TestCase):
             launcher = root / 'dotfiles-float-tui'
             launcher.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
             launcher.chmod(0o755)
-            alacritty = bin_dir / 'alacritty'
+            alacritty = root / 'dotfiles-alacritty'
             alacritty.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
             alacritty.chmod(0o755)
             cases = [
-                ('--menu', 'System Monitor', ['-e', 'btop']),
+                ('--menu', 'System Monitor', ['-e', str(root / 'dotfiles-btop')]),
                 ('--menu', 'Bluetooth', ['dotfiles-bluetooth', 'Bluetooth', 'bluetui']),
                 ('--menu', 'Wi-Fi', ['dotfiles-wifi', 'Wi-Fi Networks', 'nmtui', 'connect']),
                 ('--wifi', '', ['dotfiles-wifi', 'Wi-Fi Networks', 'nmtui', 'connect']),
@@ -158,7 +183,11 @@ class QuickSettingsTest(unittest.TestCase):
                 cmd = root / name
                 cmd.write_text('#!/bin/sh\n' + body)
                 cmd.chmod(0o755)
-            env = {**os.environ, 'PATH': f'{root}:/usr/bin:/bin', 'CALLS': str(log),
+            wrapper = root / '.local/bin/dotfiles-alacritty'
+            wrapper.parent.mkdir(parents=True)
+            wrapper.symlink_to(SCRIPT.with_name('dotfiles-alacritty'))
+            env = {**os.environ, 'HOME': directory, 'XDG_STATE_HOME': str(root / 'state'),
+                   'PATH': f'{root}:/usr/bin:/bin', 'CALLS': str(log),
                    'XDG_RUNTIME_DIR': directory, 'HYPRLAND_INSTANCE_SIGNATURE': 'test-session'}
             args = [str(launcher), 'dotfiles-wifi', 'Wi-Fi', 'nmtui']
             with subprocess.Popen(args, env={**env, 'HOLD': str(release)}) as first:

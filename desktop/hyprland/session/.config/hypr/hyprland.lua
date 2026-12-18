@@ -3,14 +3,29 @@ hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" 
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 
+local state_home = os.getenv("XDG_STATE_HOME")
+if not state_home or state_home == "" then
+    state_home = os.getenv("HOME") .. "/.local/state"
+end
+local borders = { "cba6f7ee", "89b4faee", "595959aa" }
+local border_file = io.open(state_home .. "/dotfiles-theme/current/borders", "r")
+if border_file then
+    local content = border_file:read("*a")
+    border_file:close()
+    local first, second, third = content:match("^(%x+)\n(%x+)\n(%x+)\n?$")
+    if first and #first == 8 and #second == 8 and #third == 8 then
+        borders = { first, second, third }
+    end
+end
+
 hl.config({
     general = {
         gaps_in = 3,
         gaps_out = 5,
         border_size = 2,
         col = {
-            active_border = { colors = { "rgba(cba6f7ee)", "rgba(89b4faee)" }, angle = 45 },
-            inactive_border = "rgba(595959aa)",
+            active_border = { colors = { "rgba(" .. borders[1] .. ")", "rgba(" .. borders[2] .. ")" }, angle = 45 },
+            inactive_border = "rgba(" .. borders[3] .. ")",
         },
         layout = "dwindle",
     },
@@ -68,11 +83,12 @@ hl.window_rule({ name = "float-polkit-agent", match = { class = "^org.hyprland.p
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 
 hl.on("hyprland.start", function()
+    hl.exec_cmd([["$HOME/.local/bin/dotfiles-theme" startup]])
     hl.exec_cmd([["$HOME/.local/bin/dotfiles-theme" waybar]])
-    hl.exec_cmd("swaync")
-    hl.exec_cmd("command -v swayosd-server >/dev/null && exec swayosd-server")
+    hl.exec_cmd([["$HOME/.local/bin/dotfiles-notification-panel" swaync]])
+    hl.exec_cmd([[command -v swayosd-server >/dev/null && exec "$HOME/.local/bin/dotfiles-notification-panel" swayosd-server]])
     hl.exec_cmd([["$HOME/.local/bin/dotfiles-osd" watch-layout]])
-    hl.exec_cmd("command -v tailscale >/dev/null && exec tailscale systray --theme dark:nobg")
+    hl.exec_cmd([[command -v tailscale >/dev/null && exec "$HOME/.local/bin/dotfiles-theme" tailscale]])
     hl.exec_cmd("hypridle")
     hl.exec_cmd([["$HOME/.local/bin/dotfiles-theme" hyprpaper]])
     hl.exec_cmd("hyprsunset")
@@ -81,7 +97,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("wl-paste --type image --watch cliphist store")
 end)
 
-hl.bind("SUPER + RETURN", hl.dsp.exec_cmd("alacritty"), { description = "Open terminal" })
+hl.bind("SUPER + RETURN", hl.dsp.exec_cmd('"$HOME/.local/bin/dotfiles-alacritty"'), { description = "Open terminal" })
 hl.bind("SUPER + SHIFT + RETURN", hl.dsp.exec_cmd("herdr-app"), { description = "Open Herdr" })
 hl.bind("SUPER + W", hl.dsp.window.close(), { description = "Close window" })
 hl.bind("SUPER + M", hl.dsp.exec_cmd('"$HOME/.local/bin/dotfiles-hypr-power"'), { description = "Power menu" })
@@ -107,7 +123,7 @@ end
 
 hl.bind("PRINT", screenshot("slurp"), { description = "Screenshot region" })
 hl.bind("SHIFT + PRINT", screenshot([=[hyprctl activewindow -j | jq -er 'select(.at and .size) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"']=]), { description = "Screenshot window" })
-hl.bind("SUPER + L", hl.dsp.exec_cmd("hyprlock"), { description = "Lock screen" })
+hl.bind("SUPER + L", hl.dsp.exec_cmd('"$HOME/.local/bin/dotfiles-lock"'), { description = "Lock screen" })
 hl.bind("SUPER + SHIFT + L", hl.dsp.exec_cmd("systemctl suspend"), { description = "Suspend" })
 
 for _, item in ipairs({

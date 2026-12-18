@@ -1,0 +1,7 @@
+#!/bin/sh
+state=${XDG_STATE_HOME:-$HOME/.local/state}
+overlay=$state/dotfiles-theme/current/alacritty.toml
+if [ -r "$overlay" ]; then
+    exec alacritty --config-file "$overlay" "$@"
+fi
+exec alacritty "$@"

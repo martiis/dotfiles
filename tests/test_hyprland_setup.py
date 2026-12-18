@@ -19,6 +19,9 @@ class HyprlandSetupTests(unittest.TestCase):
         session = self.repo / "desktop/hyprland/session/.config/hypr"
         session.mkdir(parents=True)
         (session / "hyprland.lua").write_text("session config\n")
+        ignore = ROOT / "desktop/hyprland/session/.stow-local-ignore"
+        if ignore.exists():
+            shutil.copy(ignore, session.parents[1] / ignore.name)
         packages = self.repo / "distro/arch/hyprland.sh"
         packages.parent.mkdir(parents=True)
         packages.write_text('HYPRLAND_PACKAGES=(hyprland waybar)\n')
@@ -67,6 +70,33 @@ class HyprlandSetupTests(unittest.TestCase):
         self.assertEqual(base.read_text(), "base\n")
         self.assertEqual(gnome.read_text(), "gnome\n")
         self.assertFalse(self.log.exists())
+
+    def test_python_caches_are_excluded_from_stow_and_setup(self):
+        session = self.repo / "desktop/hyprland/session"
+        bin_dir = session / ".local/bin"
+        cache = bin_dir / "__pycache__"
+        cache.mkdir(parents=True)
+        (cache / "dotfiles_app_themes.cpython-314.pyc").write_bytes(b"cache")
+        (bin_dir / "standalone.pyc").write_bytes(b"cache")
+        (bin_dir / "standalone.pyo").write_bytes(b"cache")
+        (bin_dir / "tool.py").write_text("print('tool')\n")
+        stow = ["stow", "--no-folding", "-d", str(session.parent), "-t", str(self.home)]
+
+        direct = subprocess.run(stow + ["-n", "-v", "session"], env=self.env,
+                                text=True, capture_output=True, check=True)
+        for output in (direct.stdout + direct.stderr, self.run_setup()):
+            self.assertIn("tool.py", output)
+            self.assertNotIn("__pycache__", output)
+            self.assertNotIn("standalone.pyc", output)
+            self.assertNotIn("standalone.pyo", output)
+        self.run_setup("--apply")
+        self.assertTrue((self.home / ".local/bin/tool.py").is_symlink())
+        self.assertFalse((self.home / ".local/bin/__pycache__").exists())
+        self.assertFalse((self.home / ".local/bin/standalone.pyc").exists())
+        self.assertFalse((self.home / ".local/bin/standalone.pyo").exists())
+        subprocess.run(stow + ["-D", "session"], env=self.env, check=True)
+        self.assertFalse((self.home / ".local/bin/tool.py").exists())
+        self.assertTrue((cache / "dotfiles_app_themes.cpython-314.pyc").exists())
 
     def test_conflict_stops_package_operations(self):
         config = self.home / ".config/hypr/hyprland.lua"

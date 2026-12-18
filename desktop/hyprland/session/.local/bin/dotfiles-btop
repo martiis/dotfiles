@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+
+home = Path.home()
+state = Path(os.environ.get('XDG_STATE_HOME', home / '.local/state'))
+overlay = state / 'dotfiles-theme/current/alacritty.toml'
+args = sys.argv[1:]
+if shutil.which('btop') is None:
+    print('dotfiles-btop: btop not found', file=sys.stderr)
+    sys.exit(127)
+if not os.access(overlay, os.R_OK) or any(
+        arg in ('-c', '--config') or arg.startswith('--config=') for arg in args):
+    os.execvp('btop', ['btop', *args])
+
+config = Path(os.environ.get('XDG_CONFIG_HOME', home / '.config')) / 'btop/btop.conf'
+if config.exists():
+    content = config.read_text()
+else:
+    content = subprocess.check_output(['btop', '--default-config'], text=True)
+content, count = re.subn(r'(?m)^[ \t]*color_theme[ \t]*=.*$', 'color_theme = "TTY"', content)
+if not count:
+    content += '\ncolor_theme = "TTY"\n'
+with tempfile.TemporaryDirectory(prefix='dotfiles-btop-') as directory:
+    session = Path(directory) / 'btop.conf'
+    session.write_text(content)
+    child = subprocess.Popen(['btop', '--config', str(session), *args])
+    previous = signal.signal(signal.SIGINT, lambda signum, frame: child.send_signal(signum))
+    try:
+        status = child.wait()
+    finally:
+        signal.signal(signal.SIGINT, previous)
+if status < 0:
+    signal.signal(-status, signal.SIG_DFL)
+    os.kill(os.getpid(), -status)
+sys.exit(status)

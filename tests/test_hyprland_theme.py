@@ -1,4 +1,5 @@
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -15,19 +16,28 @@ class ThemeTest(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.env = {**os.environ, 'HOME': str(self.root), 'XDG_RUNTIME_DIR': str(self.root),
+                    'HERDR_APP_HOME': str(self.root / 'herdr-app'),
+                    'DBUS_SESSION_BUS_ADDRESS': 'unix:path=' + str(self.root / 'no-bus'),
                     'XDG_CONFIG_HOME': str(self.root / 'config'),
                     'XDG_STATE_HOME': str(self.root / 'state')}
-        self.env.pop('HYPRLAND_INSTANCE_SIGNATURE', None)
+        for name in ('HYPRLAND_INSTANCE_SIGNATURE', 'WAYLAND_DISPLAY', 'DISPLAY'):
+            self.env.pop(name, None)
         for name in ('waybar/style.css', 'waybar/mocha.css', 'waybar/gruvbox.css',
                      'wofi/style.css', 'hypr/wallpapers/japan-alley.png',
                      'hypr/wallpapers/cool.jpg'):
             path = self.root / 'config' / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.touch()
+        for theme in ('mocha', 'gruvbox'):
+            (self.root / 'config/waybar' / (theme + '.css')).write_text(
+                ''.join(f'@define-color bar_{role} #123456;\n' for role in
+                        ('bg', 'edge', 'text', 'muted', 'accent', 'brand', 'alert')))
         self.bin = self.root / 'bin'
         self.bin.mkdir()
         self.env['PATH'] = str(self.bin) + os.pathsep + self.env['PATH']
         self.env['CALLS'] = str(self.root / 'calls')
+        for command in ('gsettings', 'swaync-client'):
+            self.mock_command(command, 'sys.exit(0)\n')
 
     def mock_command(self, name, body):
         path = self.bin / name
@@ -80,6 +90,20 @@ class ThemeTest(unittest.TestCase):
         self.assertIn((self.root / 'config/waybar/style.css').as_uri(),
                       (state / 'mocha/waybar.css').read_text())
 
+    def test_selected_palette_generates_quick_settings_colors(self):
+        palette = self.root / 'config/waybar/mocha.css'
+        palette.write_text(''.join(f'@define-color bar_{role} #{color};\n' for role, color in (
+            ('bg', '112233'), ('edge', '223344'), ('text', 'ddeeff'),
+            ('muted', 'aabbcc'), ('accent', '778899'), ('brand', '667788'),
+            ('alert', 'ff0000'))))
+        result = self.run_theme('current')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        state = self.root / 'state/dotfiles-theme'
+        css = (state / 'current/quick-settings.css').read_text()
+        self.assertIn('@define-color bar_bg #112233;', css)
+        self.assertIn('@define-color bar_alert #ff0000;', css)
+        self.assertFalse((state / 'gruvbox/quick-settings.css').exists())
+
     def test_invalid_selection_is_repaired(self):
         state = self.root / 'state/dotfiles-theme'
         state.mkdir(parents=True)
@@ -120,22 +144,137 @@ class ThemeTest(unittest.TestCase):
         self.mock_command('hyprctl', "with open(os.environ['CALLS'], 'a') as f: f.write(repr(sys.argv) + '\\n')\n")
         self.assertEqual(self.run_theme('set', 'gruvbox').returncode, 0)
         self.assertEqual(self.run_theme('set', 'gruvbox').returncode, 0)
-        self.assertEqual(len(self.calls()), 1)
+        self.assertEqual(len(self.calls()), 2)
         self.assertIn(',' + str(self.root / 'config/hypr/wallpapers/cool.jpg') + ',cover', self.calls()[0])
+        self.assertIn("'reload'", self.calls()[1])
         self.assertEqual(self.run_theme('current').stdout.strip(), 'gruvbox')
 
     def test_menu_cancel_does_not_switch(self):
         self.mock_command('wofi', "open(os.environ['CALLS'], 'w').write('\\n'.join(sys.argv[1:]))\nsys.exit(1)\n")
         self.assertEqual(self.run_theme('menu').returncode, 0)
         args = self.calls()
-        self.assertEqual(args[args.index('--height') + 1], '172')
+        self.assertEqual(args[args.index('--height') + 1], '500')
         self.assertNotIn('--lines', args)
         self.assertEqual(self.run_theme('current').stdout.strip(), 'mocha')
+
+    def test_all_palettes_are_selectable(self):
+        palettes = self.root / 'config/waybar'
+        shutil.copytree(SCRIPT.parents[2] / '.config/waybar', palettes, dirs_exist_ok=True)
+        self.mock_command('wofi', "open(os.environ['CALLS'], 'w').write(sys.stdin.read())\nsys.exit(1)\n")
+        self.assertEqual(self.run_theme('menu').returncode, 0)
+        self.assertEqual(len(self.calls()), 10)
+        for theme in ('latte', 'frappe', 'macchiato', 'mocha', 'gruvbox-light-soft',
+                      'gruvbox-light', 'gruvbox-light-hard', 'gruvbox-dark-soft',
+                      'gruvbox', 'gruvbox-dark-hard'):
+            with self.subTest(theme=theme):
+                result = self.run_theme('set', theme)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.run_theme('current').stdout.strip(), theme)
+                palette = palettes / (theme + '.css')
+                for role in ('bg', 'edge', 'text', 'muted', 'accent', 'brand', 'alert'):
+                    self.assertRegex(palette.read_text(), rf'@define-color bar_{role} #[0-9a-f]{{6}};')
+                for app in ('waybar', 'wofi'):
+                    style = self.root / 'state/dotfiles-theme/current' / (app + '.css')
+                    self.assertIn(palette.as_uri(), style.read_text())
 
     def test_menu_switches_selection(self):
         self.mock_command('wofi', "print('Gruvbox Dark')\n")
         self.assertEqual(self.run_theme('menu').returncode, 0)
         self.assertEqual(self.run_theme('current').stdout.strip(), 'gruvbox')
+
+    def test_reapply_refreshes_session_without_wallpaper(self):
+        self.assertEqual(self.run_theme('current').returncode, 0)
+        self.env['HYPRLAND_INSTANCE_SIGNATURE'] = 'test-session'
+        for command in ('hyprctl', 'gsettings', 'swaync-client'):
+            self.mock_command(command, "with open(os.environ['CALLS'], 'a') as f: f.write(os.path.basename(sys.argv[0]) + ' ' + ' '.join(sys.argv[1:]) + '\\n')\n")
+        result = self.run_theme('set', 'mocha', '--reapply')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.calls()
+        self.assertIn('hyprctl reload', calls)
+        self.assertIn('gsettings set org.gnome.desktop.interface color-scheme prefer-dark', calls)
+        self.assertIn('swaync-client -rs', calls)
+        self.assertFalse(any('wallpaper' in call for call in calls))
+
+    def test_startup_publishes_persisted_scheme_without_reload(self):
+        palette = self.root / 'config/waybar'
+        (palette / 'latte.css').write_text((palette / 'mocha.css').read_text())
+        self.assertEqual(self.run_theme('set', 'latte').returncode, 0)
+        self.env['HYPRLAND_INSTANCE_SIGNATURE'] = 'test-session'
+        for command in ('gsettings', 'hyprctl', 'swaync-client'):
+            self.mock_command(command, "with open(os.environ['CALLS'], 'a') as f: f.write(os.path.basename(sys.argv[0]) + ' ' + ' '.join(sys.argv[1:]) + '\\n')\n")
+        result = self.run_theme('startup')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.calls(), ['gsettings set org.gnome.desktop.interface color-scheme prefer-light'])
+
+    def test_tailscale_uses_selected_palette_contrast(self):
+        palette = self.root / 'config/waybar'
+        (palette / 'latte.css').write_text((palette / 'mocha.css').read_text())
+        self.mock_command('tailscale', "open(os.environ['CALLS'], 'w').write(' '.join(sys.argv[1:]))\n")
+        for theme, contrast in (('mocha', 'light'), ('latte', 'dark')):
+            with self.subTest(theme=theme):
+                self.assertEqual(self.run_theme('set', theme).returncode, 0)
+                result = self.run_theme('tailscale')
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.calls(), [f'systray --theme {contrast}:nobg'])
+
+    def test_missing_adapter_is_not_silently_ignored(self):
+        (self.bin / 'dotfiles-theme').write_bytes(SCRIPT.read_bytes())
+        result = subprocess.run([sys.executable, str(self.bin / 'dotfiles-theme'), 'current'],
+                                env=self.env, capture_output=True, text=True, timeout=5)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('dotfiles_app_themes', result.stderr)
+
+    def test_adapter_import_does_not_write_bytecode(self):
+        for name in ('dotfiles-theme', 'dotfiles_app_themes.py', 'dotfiles_editor_themes.py', 'dotfiles_zed_theme.py'):
+            (self.bin / name).write_bytes(SCRIPT.with_name(name).read_bytes())
+        result = subprocess.run([sys.executable, str(self.bin / 'dotfiles-theme'), 'current'],
+                                env=self.env, capture_output=True, text=True, timeout=5)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(list(self.bin.rglob('*.pyc')))
+
+    def test_light_scheme_and_refresh_failures_are_best_effort(self):
+        palette = self.root / 'config/waybar'
+        (palette / 'latte.css').write_text((palette / 'mocha.css').read_text())
+        self.env['HYPRLAND_INSTANCE_SIGNATURE'] = 'test-session'
+        self.mock_command('hyprctl', 'sys.exit(0)\n')
+        self.mock_command('gsettings', "open(os.environ['CALLS'], 'w').write(' '.join(sys.argv[1:]))\nsys.exit(1)\n")
+        self.mock_command('swaync-client', 'sys.exit(1)\n')
+        result = self.run_theme('set', 'latte')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.calls(), ['set org.gnome.desktop.interface color-scheme prefer-light'])
+        self.assertEqual(os.readlink(self.root / 'state/dotfiles-theme/current'), 'latte')
+
+    def test_app_artifacts_use_selected_colors(self):
+        source = self.root / 'config/herdr/config.toml'
+        source.parent.mkdir(parents=True)
+        source.write_text('[theme]\nauto_switch = true\n')
+        result = self.run_theme('current')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        state = self.root / 'state/dotfiles-theme/current'
+        self.assertIn('background = "#123456"', (state / 'alacritty.toml').read_text())
+        self.assertIn('sidebar_bg = "#123456"', (state / 'herdr.toml').read_text())
+        self.assertIn('#123456', (state / 'tmux.conf').read_text())
+
+    def test_borders_and_palette_are_published(self):
+        result = self.run_theme('set', 'gruvbox')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        state = self.root / 'state/dotfiles-theme/current'
+        self.assertEqual((state / 'borders').read_text(), '123456ee\n123456ee\n123456aa\n')
+        self.assertEqual(len((state / 'palette.css').read_text().splitlines()), 7)
+
+    def test_set_recovers_from_damaged_current_palette(self):
+        self.assertEqual(self.run_theme('current').returncode, 0)
+        (self.root / 'config/waybar/mocha.css').write_text('invalid')
+        result = self.run_theme('set', 'gruvbox')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(os.readlink(self.root / 'state/dotfiles-theme/current'), 'gruvbox')
+
+    def test_invalid_palette_does_not_switch(self):
+        self.assertEqual(self.run_theme('current').returncode, 0)
+        (self.root / 'config/waybar/gruvbox.css').write_text('@define-color bar_bg #123456;\n')
+        result = self.run_theme('set', 'gruvbox')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(os.readlink(self.root / 'state/dotfiles-theme/current'), 'mocha')
 
     def test_missing_asset_does_not_switch(self):
         (self.root / 'config/waybar/gruvbox.css').unlink()
@@ -159,7 +298,8 @@ class ThemeTest(unittest.TestCase):
         self.mock_command('hyprctl', "with open(os.environ['CALLS'], 'a') as f: f.write(repr(sys.argv) + '\\n')\n")
         self.assertEqual(self.run_theme('wallpaper').returncode, 0)
         self.assertEqual(self.run_theme('set', 'gruvbox').returncode, 0)
-        self.assertEqual(len(self.calls()), 1)
+        self.assertEqual(len(self.calls()), 2)
+        self.assertIn("'reload'", self.calls()[1])
         self.mock_command('hyprpaper', "sys.exit(0)\n")
         self.assertEqual(self.run_theme('hyprpaper').returncode, 0)
         self.assertIn(str(image), (self.root / 'state/dotfiles-theme/gruvbox/hyprpaper.conf').read_text())

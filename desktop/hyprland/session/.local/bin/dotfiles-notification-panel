@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+app = sys.argv[1]
+config_app = {'swaync': 'swaync', 'swayosd-server': 'swayosd'}[app]
+state = Path(os.environ.get('XDG_STATE_HOME', Path.home() / '.local/state')).absolute() / 'dotfiles-theme'
+config = Path(os.environ.get('XDG_CONFIG_HOME', Path.home() / '.config')).absolute()
+try:
+    subprocess.run([str(Path(__file__).with_name('dotfiles-theme')), 'current'], check=True, stdout=subprocess.DEVNULL)
+    style = state / (config_app + '-panel.css')
+    layout = (config / config_app / 'style.css').as_uri()
+    palette = (state / 'current/palette.css').as_uri()
+    with tempfile.NamedTemporaryFile(mode='w', dir=state, delete=False) as temporary:
+        temporary_path = Path(temporary.name)
+        try:
+            temporary.write(f'@import url("{layout}");\n@import url("{palette}");\n')
+            temporary.close()
+            temporary_path.replace(style)
+        finally:
+            temporary_path.unlink(missing_ok=True)
+except (OSError, subprocess.CalledProcessError):
+    os.execvp(app, [app, *sys.argv[2:]])
+os.execvp(app, [app, '--style', str(style), *sys.argv[2:]])

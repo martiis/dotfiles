@@ -11,7 +11,7 @@ case $# in
 esac
 
 case "$choice" in
-    Lock) hyprlock ;;
+    Lock) "$(dirname -- "$0")/dotfiles-lock" ;;
     Logout) hyprctl dispatch 'hl.dsp.exit()' ;;
     Suspend) systemctl suspend ;;
     Restart) systemctl reboot ;;

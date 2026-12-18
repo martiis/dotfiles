@@ -11,10 +11,26 @@ import sys
 import tempfile
 
 
+sys.dont_write_bytecode = True
+
+from dotfiles_app_themes import write_app_themes
+from dotfiles_editor_themes import write_editor_themes
+from dotfiles_zed_theme import write_zed_theme
+
 STATE = Path(os.environ.get('XDG_STATE_HOME', Path.home() / '.local/state')).absolute() / 'dotfiles-theme'
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', Path.home() / '.config')).absolute()
-WALLPAPERS = {'mocha': 'japan-alley.png', 'gruvbox': 'cool.jpg'}
-LABELS = {'mocha': 'Catppuccin Mocha', 'gruvbox': 'Gruvbox Dark'}
+LABELS = {
+    'latte': 'Catppuccin Latte',
+    'frappe': 'Catppuccin Frappé',
+    'macchiato': 'Catppuccin Macchiato',
+    'mocha': 'Catppuccin Mocha',
+    'gruvbox-light-soft': 'Gruvbox Light Soft',
+    'gruvbox-light': 'Gruvbox Light',
+    'gruvbox-light-hard': 'Gruvbox Light Hard',
+    'gruvbox-dark-soft': 'Gruvbox Dark Soft',
+    'gruvbox': 'Gruvbox Dark',
+    'gruvbox-dark-hard': 'Gruvbox Dark Hard',
+}
 
 
 def current():
@@ -22,7 +38,7 @@ def current():
         name = os.readlink(STATE / 'current')
     except OSError:
         return 'mocha'
-    return name if name in WALLPAPERS else 'mocha'
+    return name if name in LABELS else 'mocha'
 
 
 def atomic_write(path, content):
@@ -51,7 +67,8 @@ def publish(theme):
 
 
 def wallpaper(theme):
-    return CONFIG / 'hypr/wallpapers' / WALLPAPERS[theme]
+    name = 'cool.jpg' if theme.startswith('gruvbox') else 'japan-alley.png'
+    return CONFIG / 'hypr/wallpapers' / name
 
 
 def available_wallpapers():
@@ -78,24 +95,55 @@ def resolved_wallpaper(theme):
     return CONFIG / 'hypr/wallpapers' / name if name else wallpaper(theme)
 
 
+def prepare(theme):
+    path = CONFIG / 'waybar' / (theme + '.css')
+    for asset in (CONFIG / 'waybar/style.css', CONFIG / 'wofi/style.css',
+                  path, resolved_wallpaper(theme)):
+        if not asset.is_file():
+            raise RuntimeError(f'missing theme asset: {asset}')
+    palette = path.read_text()
+    roles = ('bg', 'edge', 'text', 'muted', 'accent', 'brand', 'alert')
+    colors = dict(re.findall(r'@define-color\s+bar_(bg|edge|text|muted|accent|brand|alert)\s+(#[0-9a-fA-F]{6})\s*;', palette))
+    if not all(role in colors for role in roles):
+        raise RuntimeError(f'invalid theme palette: {path}')
+    directory = STATE / theme
+    directory.mkdir(exist_ok=True)
+    css = ''.join(f'@define-color bar_{role} {colors[role]};\n' for role in roles)
+    atomic_write(directory / 'palette.css', css)
+    atomic_write(directory / 'borders', ''.join(
+        colors[role][1:] + alpha + '\n' for role, alpha in
+        (('accent', 'ee'), ('brand', 'ee'), ('edge', 'aa'))))
+    atomic_write(directory / 'quick-settings.css', css)
+    for app in ('waybar', 'wofi'):
+        layout = (CONFIG / app / 'style.css').as_uri()
+        atomic_write(directory / (app + '.css'),
+                     f'@import url("{layout}");\n@import url("{path.as_uri()}");\n')
+    atomic_write(directory / 'hyprpaper.conf',
+                 f'splash = false\n\nwallpaper {{\n    monitor =\n    path = {resolved_wallpaper(theme)}\n    fit_mode = cover\n}}\n')
+    write_app_themes(directory, theme, colors, atomic_write)
+
+    def write_state(path, content):
+        try:
+            atomic_write(path, content)
+        except OSError as error:
+            raise RuntimeError(f'cannot write theme state: {error}') from error
+
+    for writer in (write_editor_themes, write_zed_theme):
+        try:
+            writer(directory, theme, colors, write_state)
+        except OSError:
+            continue
+
+
 def initialize():
-    STATE.mkdir(parents=True, exist_ok=True)
-    for theme in WALLPAPERS:
-        directory = STATE / theme
-        directory.mkdir(exist_ok=True)
-        palette = (CONFIG / 'waybar' / (theme + '.css')).as_uri()
-        for app in ('waybar', 'wofi'):
-            layout = (CONFIG / app / 'style.css').as_uri()
-            atomic_write(directory / (app + '.css'),
-                         f'@import url("{layout}");\n@import url("{palette}");\n')
-        atomic_write(directory / 'hyprpaper.conf',
-                     f'splash = false\n\nwallpaper {{\n    monitor =\n    path = {resolved_wallpaper(theme)}\n    fit_mode = cover\n}}\n')
     try:
-        valid = os.readlink(STATE / 'current') in WALLPAPERS
+        valid = os.readlink(STATE / 'current') in LABELS
     except OSError:
         valid = False
+    theme = current()
+    prepare(theme)
     if not valid:
-        publish('mocha')
+        publish(theme)
 
 
 def apply_wallpaper(path):
@@ -129,13 +177,39 @@ def reload_waybar():
             continue
 
 
-def switch(theme):
-    for path in (CONFIG / 'waybar/style.css', CONFIG / 'wofi/style.css',
-                 CONFIG / 'waybar' / (theme + '.css'), resolved_wallpaper(theme)):
-        if not path.is_file():
-            raise RuntimeError(f'missing theme asset: {path}')
+def light(theme):
+    return theme == 'latte' or theme.startswith('gruvbox-light')
+
+
+def publish_scheme(theme):
+    scheme = 'prefer-light' if light(theme) else 'prefer-dark'
+    try:
+        subprocess.run(('gsettings', 'set', 'org.gnome.desktop.interface', 'color-scheme', scheme),
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
+def refresh(theme):
+    if not os.environ.get('HYPRLAND_INSTANCE_SIGNATURE'):
+        return
+    publish_scheme(theme)
+    for command in (('hyprctl', 'reload'), ('swaync-client', '-rs')):
+        try:
+            subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    reload_waybar()
+
+
+def switch(theme, reapply=False):
+    prepare(theme)
     old = current()
     if old == theme:
+        if not (STATE / 'current').is_symlink() or os.readlink(STATE / 'current') != theme:
+            publish(theme)
+        if reapply:
+            refresh(theme)
         return
     session = bool(os.environ.get('HYPRLAND_INSTANCE_SIGNATURE'))
     change_wallpaper = session and not override()
@@ -150,7 +224,7 @@ def switch(theme):
             except (OSError, RuntimeError, subprocess.TimeoutExpired):
                 pass
         raise
-    reload_waybar()
+    refresh(theme)
 
 
 def wallpaper_menu(selected):
@@ -224,10 +298,13 @@ def run(args):
     STATE.mkdir(parents=True, exist_ok=True)
     with (STATE / 'lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        if args[0] == 'set':
+            switch(args[1], len(args) == 3)
+            return 0
         initialize()
         selected = current()
-        if args[0] == 'set':
-            switch(args[1])
+        if args[0] == 'startup':
+            publish_scheme(selected)
             return 0
     if args[0] == 'current':
         print(selected)
@@ -235,7 +312,7 @@ def run(args):
         wallpaper_menu(selected)
     elif args[0] == 'menu':
         choices = ''.join(f'{label}{" *" if theme == selected else ""}\n' for theme, label in LABELS.items())
-        result = subprocess.run(['wofi', '--dmenu', '--width', '400', '--height', '172',
+        result = subprocess.run(['wofi', '--dmenu', '--width', '400', '--height', '500',
                                  '--no-custom-entry', '--cache-file', '/dev/null',
                                  '--style', str(STATE / selected / 'wofi.css')],
                                 input=choices, capture_output=True, text=True)
@@ -254,6 +331,8 @@ def run(args):
             command = ['waybar', '--style', str(STATE / 'current/waybar.css')]
         elif app == 'hyprpaper':
             command = ['hyprpaper', '--config', str(STATE / selected / 'hyprpaper.conf')]
+        elif app == 'tailscale':
+            command = ['tailscale', 'systray', '--theme', 'dark:nobg' if light(selected) else 'light:nobg']
         else:
             command = ['wofi', '--style', str(STATE / selected / 'wofi.css'), *args[1:]]
             return subprocess.run(command, check=False).returncode
@@ -274,8 +353,9 @@ def main():
         return run_once(wofi_kind(options), args)
     if args in (['menu'], ['wallpaper']):
         return run_once(args[0], args)
-    if args in (['current'], ['waybar'], ['hyprpaper']) or (
-            len(args) == 2 and args[0] == 'set' and args[1] in WALLPAPERS):
+    if args in (['current'], ['waybar'], ['hyprpaper'], ['startup'], ['tailscale']) or (
+            len(args) in (2, 3) and args[0] == 'set' and args[1] in LABELS
+            and (len(args) == 2 or args[2] == '--reapply')):
         return run(args)
     return 2
 

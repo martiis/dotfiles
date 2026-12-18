@@ -14,12 +14,21 @@ FLOAT_TUI = str(Path(__file__).with_name('dotfiles-float-tui'))
 BLUETOOTH_COMMAND = [FLOAT_TUI, 'dotfiles-bluetooth', 'Bluetooth', 'bluetui']
 WIFI_COMMAND = [FLOAT_TUI, 'dotfiles-wifi', 'Wi-Fi Networks', 'nmtui', 'connect']
 WIFI_COLORS = (
-    'root=lightgray,black;window=white,black;border=black,black;shadow=black,black;'
-    'title=brightcyan,black;listbox=white,black;actlistbox=black,cyan;sellistbox=brightcyan,black;'
-    'actsellistbox=black,cyan;button=black,cyan;actbutton=black,brightcyan;compactbutton=white,black;'
-    'label=white,black;entry=black,lightgray;textbox=white,black;helpline=lightgray,black;roottext=lightgray,black'
+    'root=default,default;window=default,default;border=default,default;shadow=default,default;'
+    'title=default,default;listbox=default,default;actlistbox=black,cyan;sellistbox=default,default;'
+    'actsellistbox=black,cyan;button=default,default;actbutton=black,cyan;compactbutton=default,default;'
+    'checkbox=default,default;actcheckbox=black,cyan;label=default,default;entry=default,default;'
+    'textbox=default,default;acttextbox=black,cyan;helpline=default,default;roottext=default,default'
 )
 POWER_ACTIONS = {'Suspend': 'Suspend', 'Log Out': 'Logout', 'Restart': 'Restart', 'Shut Down': 'Shutdown'}
+
+
+def theme_colors():
+    state = Path(os.environ.get('XDG_STATE_HOME', Path.home() / '.local/state'))
+    try:
+        return (state / 'dotfiles-theme/current/quick-settings.css').read_bytes()
+    except FileNotFoundError:
+        return b''
 
 
 def run_power_action(action):
@@ -102,7 +111,8 @@ def system_menu():
     elif selection == 'Bluetooth':
         subprocess.Popen(BLUETOOTH_COMMAND, start_new_session=True)
     elif selection == 'System Monitor':
-        subprocess.Popen(['alacritty', '-e', 'btop'], start_new_session=True)
+        subprocess.Popen([str(Path(__file__).with_name('dotfiles-alacritty')), '-e',
+                          str(Path(__file__).absolute().with_name('dotfiles-btop'))], start_new_session=True)
     elif selection == 'Theme':
         subprocess.run([str(THEME), 'menu'], check=True)
     elif selection == 'Wallpaper':
@@ -131,25 +141,23 @@ def main():
     from gi.repository import Gdk, Gio, GLib, Gtk, GtkLayerShell
 
     css = b'''
-    @define-color text #cdd6f4;
-    @define-color subtext0 #a6adc8;
-    @define-color overlay1 #7f849c;
-    @define-color surface1 #45475a;
-    @define-color surface0 #313244;
-    @define-color mantle #181825;
-    @define-color crust #11111b;
-    @define-color lavender #b4befe;
-    @define-color red #f38ba8;
-
+    @define-color bar_bg #1e1e2e;
+    @define-color bar_edge #313244;
+    @define-color bar_text #cdd6f4;
+    @define-color bar_muted #bac2de;
+    @define-color bar_accent #b4befe;
+    @define-color bar_brand #89b4fa;
+    @define-color bar_alert #f38ba8;
+    ''' + theme_colors() + b'''
     .quick-settings-backdrop { background: transparent; }
     .quick-settings {
-        background: @mantle;
-        border: 1px solid @surface0;
+        background: @bar_bg;
+        border: 1px solid @bar_edge;
         border-radius: 16px;
         padding: 12px;
     }
     .quick-settings * {
-        color: @text;
+        color: @bar_text;
         font-family: "MesloLGS Nerd Font", monospace;
         font-size: 14px;
         text-shadow: none;
@@ -160,12 +168,12 @@ def main():
         margin: 6px 8px 4px;
     }
     .quick-settings .section-label {
-        color: @subtext0;
+        color: @bar_muted;
         margin: 3px 8px 0;
     }
     .quick-settings .slider-row,
     .quick-settings button {
-        background: @surface0;
+        background: @bar_edge;
         border-radius: 10px;
     }
     .quick-settings .slider-row { padding: 6px 8px; }
@@ -174,24 +182,22 @@ def main():
         padding: 6px;
         box-shadow: none;
     }
-    .quick-settings button:hover { background: @surface1; }
-    .quick-settings button:checked { background: @lavender; }
-    .quick-settings button:checked label { color: @crust; }
-    .quick-settings button.destructive-action { background: @red; }
-    .quick-settings button.destructive-action label { color: @crust; }
+    .quick-settings button:hover { background: mix(@bar_edge, @bar_text, 0.1); }
+    .quick-settings button:checked { box-shadow: inset 0 0 0 2px @bar_accent; }
+    .quick-settings button.destructive-action { box-shadow: inset 0 0 0 2px @bar_alert; }
     .quick-settings .power-actions button { padding: 6px 4px; }
     .quick-settings button:disabled label,
-    .quick-settings scale:disabled value { color: @overlay1; }
+    .quick-settings scale:disabled value { color: @bar_muted; }
     .quick-settings button:focus,
-    .quick-settings scale:focus { outline: 2px solid @lavender; outline-offset: -2px; }
+    .quick-settings scale:focus { outline: 2px solid @bar_accent; outline-offset: -2px; }
     .quick-settings scale { padding: 0 4px; }
-    .quick-settings scale value { color: @subtext0; }
+    .quick-settings scale value { color: @bar_muted; }
     .quick-settings scale trough,
     .quick-settings scale highlight,
     .quick-settings scale slider { border: none; border-radius: 8px; box-shadow: none; }
-    .quick-settings scale trough { background: @surface1; min-height: 6px; }
-    .quick-settings scale highlight { background: @lavender; }
-    .quick-settings scale slider { background: @text; min-width: 14px; min-height: 14px; }
+    .quick-settings scale trough { background: @bar_edge; min-height: 6px; }
+    .quick-settings scale highlight { background: @bar_accent; }
+    .quick-settings scale slider { background: @bar_text; min-width: 14px; min-height: 14px; }
     '''
     provider = Gtk.CssProvider()
     provider.load_from_data(css)

@@ -14,7 +14,7 @@ mkdir -p -- "$directory" || exit 1
 exec 9>"$directory/${session_key%% *}-$class.lock"
 flock -n 9 || exit 0
 
-alacritty --class "$class" --title "$title" \
+"$HOME/.local/bin/dotfiles-alacritty" --class "$class" --title "$title" \
     -o window.opacity=1.0 window.padding.x=0 window.padding.y=0 -e "$@" &
 pid=$!
 

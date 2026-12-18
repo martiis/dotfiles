@@ -1,4 +1,5 @@
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -8,6 +9,7 @@ import unittest
 CONFIG = Path(__file__).resolve().parents[1] / "desktop/hyprland/session/.config/hypr/hyprland.lua"
 
 
+@unittest.skipUnless(shutil.which("lua"), "Lua is required")
 class ClipboardTest(unittest.TestCase):
     def run_selection(self, selection, wofi_status=0, decode_status=0):
         with tempfile.TemporaryDirectory() as directory:
