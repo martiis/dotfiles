@@ -1,7 +1,11 @@
 #!/bin/sh
 
+theme="$(dirname -- "$0")/dotfiles-theme"
 case $# in
-    0) choice=$(printf 'Lock\nLogout\nSuspend\nRestart\nShutdown\n' | wofi --dmenu --prompt Power) || exit 0 ;;
+    0) choice=$(printf 'Lock\nLogout\nSuspend\nRestart\nShutdown\n' | {
+        if [ -x "$theme" ]; then "$theme" wofi --dmenu --prompt Power
+        else wofi --dmenu --prompt Power; fi
+    }) || exit 0 ;;
     1) choice=$1 ;;
     *) exit 2 ;;
 esac

@@ -38,14 +38,38 @@ on the session.
 | Super+Enter | Open Alacritty |
 | Super+Shift+Enter | Open Herdr App if installed |
 | Super+Space | Open the application launcher |
-| Super+Shift+Space | Open System Actions for power profiles, Keep Awake, Wi-Fi, Bluetooth, and session power actions |
+| Super+Shift+Space | Open System Actions for power profiles, Keep Awake, Wi-Fi, Bluetooth, System Monitor, theme, wallpaper, Night Light, and session power actions |
+| Super+/ | Open the searchable Hyprland shortcut guide |
+| Super+N | Toggle the notification center |
 | Super+L | Lock the screen |
 | Super+M | Open the power menu. Choose Logout to return to the login screen. |
+
+System Actions lists Suspend, Log Out, Restart, and Shut Down directly. Each
+asks for confirmation before running. Night Light offers a temporary warm
+setting at 3700 K, an off setting, and Resume schedule. The temporary settings
+last until the next scheduled change or until you resume the schedule.
+
+Click the Arch logo for a read-only, searchable list of shortcuts. Waybar shows
+audio input and screen-sharing indicators only while they are active.
 
 The Wi-Fi picker uses NetworkManager. On a fresh setup, it needs a running
 `NetworkManager.service`.
 
 To go back, select GNOME at your next login.
+
+## Choose a theme
+
+The shared theme controls Waybar, Wofi, including System Actions, and
+Hyprpaper. Mocha is the default. Open System Actions with Super+Shift+Space and
+select Theme to choose Mocha or Gruvbox. The choice persists across sessions.
+Select Wallpaper to choose an override that persists across theme changes and
+logins. Select Use theme wallpaper to clear the override.
+
+After updating the checkout, run `bash setup.sh hyprland --apply` to relink the
+session files, then start a fresh Hyprland session. To switch back, use the
+Theme menu or run `~/.local/bin/dotfiles-theme set mocha`. Use `set gruvbox`
+to select Gruvbox from the command line. Quick Settings, notifications, the
+lock screen, and the terminal are not controlled by this theme.
 
 ## Keep machine settings local
 

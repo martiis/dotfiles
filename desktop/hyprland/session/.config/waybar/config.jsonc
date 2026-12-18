@@ -3,16 +3,18 @@
   "layer": "top",
   "position": "top",
   "spacing": 0,
+  "margin-top": 7,
+  "margin-left": 14,
+  "margin-right": 14,
   "modules-left": [
     "custom/arch",
     "hyprland/workspaces",
     "hyprland/window",
-    "cpu",
-    "memory",
   ],
   "modules-center": ["clock"],
   "modules-right": [
     "tray",
+    "privacy",
     "hyprland/language",
     "network",
     "pulseaudio",
@@ -26,25 +28,23 @@
   },
   "custom/arch": {
     "format": "<span></span>",
+    "tooltip-format": "Shortcuts",
+    "on-click": "$HOME/.local/bin/dotfiles-shortcuts",
+  },
+  "privacy": {
+    "icon-spacing": 5,
+    "modules": [
+      { "type": "screenshare", "tooltip": true },
+      { "type": "audio-in", "tooltip": true },
+    ],
   },
   "hyprland/workspaces": {
     "persistent-workspaces": {
       "*": 4,
     },
   },
-  "cpu": {
-    "interval": 5,
-    "format": "<span></span>   {usage}%",
-    "on-click": "alacritty -e btop",
-  },
-  "memory": {
-    "interval": 5,
-    "format": "<span>󰄫</span>  {percentage}%",
-    "on-click": "alacritty -e btop",
-    "tooltip-format": "{used}/{total} GiB",
-  },
   "clock": {
-    "format": "{:%H:%M / %h %d}",
+    "format": "<b>{0:%H:%M}</b>  <span alpha='70%'>{0:%a %d %b}</span>",
     "tooltip": true,
     "tooltip-format": "<tt>{calendar}</tt>",
   },

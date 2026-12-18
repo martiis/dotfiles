@@ -2,6 +2,18 @@
 class=$1 title=$2
 shift 2
 
+case "$class" in
+    ''|*[!a-zA-Z0-9._-]*) exit 2 ;;
+esac
+umask 077
+runtime=${XDG_RUNTIME_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}}
+directory="$runtime/dotfiles-float-tui"
+session=${HYPRLAND_INSTANCE_SIGNATURE:-${WAYLAND_DISPLAY:-default}}
+session_key=$(printf '%s' "$session" | sha256sum) || exit 1
+mkdir -p -- "$directory" || exit 1
+exec 9>"$directory/${session_key%% *}-$class.lock"
+flock -n 9 || exit 0
+
 alacritty --class "$class" --title "$title" \
     -o window.opacity=1.0 window.padding.x=0 window.padding.y=0 -e "$@" &
 pid=$!

@@ -23,6 +23,10 @@ class ClipboardTest(unittest.TestCase):
                 path = bin_dir / name
                 path.write_text("#!/bin/sh\n" + script + "\n")
                 path.chmod(0o755)
+            helper = root / ".local/bin/dotfiles-theme"
+            helper.parent.mkdir(parents=True)
+            helper.write_text('#!/bin/sh\n[ "$1" = wofi ] || exit 2\nshift\nexec wofi "$@"\n')
+            helper.chmod(0o755)
             env = dict(os.environ, HOME=directory, XDG_CONFIG_HOME=str(root / "config"),
                        PATH=f"{bin_dir}:/usr/bin:/bin", SELECTION=selection,
                        WOFI_STATUS=str(wofi_status), DECODE_STATUS=str(decode_status), TMPDIR=directory)

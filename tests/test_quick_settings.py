@@ -1,9 +1,11 @@
 import importlib.machinery
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -61,21 +63,26 @@ class QuickSettingsTest(unittest.TestCase):
                     command = run.call_args.args[0]
                     self.assertIn('--no-custom-entry', command)
                     self.assertEqual(command[command.index('--width') + 1], '400')
-                    self.assertEqual(command[command.index('--lines') + 1], '2')
+                    self.assertEqual(command[command.index('--height') + 1], '172')
+                    self.assertNotIn('--lines', command)
                     self.assertEqual(run.call_args.kwargs['input'], 'Bluetooth\nPower\n')
 
     def test_system_menu_power_requires_confirmation(self):
         panel = load_script()
-        for answer in (None, 'Cancel', 'Shut Down'):
-            with self.subTest(answer=answer), \
-                 patch.object(panel, 'choose', side_effect=['Power', 'Shut Down', answer]) as choose, \
-                 patch.object(panel, 'run_power_action') as run:
-                panel.system_menu()
-                choose.assert_any_call('Shut Down?', ('Cancel', 'Shut Down'))
-                if answer == 'Shut Down':
-                    run.assert_called_once_with('Shutdown')
-                else:
-                    run.assert_not_called()
+        for label, action in [('Suspend', 'Suspend'), ('Log Out', 'Logout'),
+                              ('Restart', 'Restart'), ('Shut Down', 'Shutdown')]:
+            for answer in (None, 'Cancel', label):
+                with self.subTest(label=label, answer=answer), \
+                     patch.object(panel, 'choose', side_effect=[label, answer]) as choose, \
+                     patch.object(panel, 'run_power_action') as run:
+                    panel.system_menu()
+                    self.assertIn(label, choose.call_args_list[0].args[1])
+                    self.assertNotIn('Power', choose.call_args_list[0].args[1])
+                    choose.assert_called_with(f'{label}?', ('Cancel', label))
+                    if answer == label:
+                        run.assert_called_once_with(action)
+                    else:
+                        run.assert_not_called()
 
     def test_system_menu_marks_current_power_profile(self):
         panel = load_script()
@@ -118,7 +125,11 @@ class QuickSettingsTest(unittest.TestCase):
             launcher = root / 'dotfiles-float-tui'
             launcher.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
             launcher.chmod(0o755)
+            alacritty = bin_dir / 'alacritty'
+            alacritty.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+            alacritty.chmod(0o755)
             cases = [
+                ('--menu', 'System Monitor', ['-e', 'btop']),
                 ('--menu', 'Bluetooth', ['dotfiles-bluetooth', 'Bluetooth', 'bluetui']),
                 ('--menu', 'Wi-Fi', ['dotfiles-wifi', 'Wi-Fi Networks', 'nmtui', 'connect']),
                 ('--wifi', '', ['dotfiles-wifi', 'Wi-Fi Networks', 'nmtui', 'connect']),
@@ -130,6 +141,144 @@ class QuickSettingsTest(unittest.TestCase):
                                             capture_output=True, text=True, timeout=5)
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertEqual(result.stdout.splitlines(), expected)
+
+    def test_open_floating_tui_rejects_repeated_launches_but_can_reopen(self):
+        launcher = SCRIPT.with_name('dotfiles-float-tui')
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            log, release = root / 'calls', root / 'release'
+            commands = {
+                'alacritty': 'printf "%s\\n" "$2" >> "$CALLS"\n'
+                             'while [ -n "$HOLD" ] && [ ! -e "$HOLD" ]; do sleep .01; done\n',
+                'hyprctl': 'if [ "$1" = -j ]; then printf \'%s\\n\' '
+                           "'[{\"class\":\"dotfiles-wifi\",\"at\":[0,0],\"size\":[10,10]},"
+                           "{\"class\":\"dotfiles-bluetooth\",\"at\":[0,0],\"size\":[10,10]}]'\nfi\n",
+            }
+            for name, body in commands.items():
+                cmd = root / name
+                cmd.write_text('#!/bin/sh\n' + body)
+                cmd.chmod(0o755)
+            env = {**os.environ, 'PATH': f'{root}:/usr/bin:/bin', 'CALLS': str(log),
+                   'XDG_RUNTIME_DIR': directory, 'HYPRLAND_INSTANCE_SIGNATURE': 'test-session'}
+            args = [str(launcher), 'dotfiles-wifi', 'Wi-Fi', 'nmtui']
+            with subprocess.Popen(args, env={**env, 'HOLD': str(release)}) as first:
+                try:
+                    deadline = time.monotonic() + 3
+                    while not log.exists() and time.monotonic() < deadline:
+                        time.sleep(.01)
+                    self.assertEqual(log.read_text().splitlines(), ['dotfiles-wifi'])
+                    subprocess.run(args, env=env, timeout=3)
+                    self.assertEqual(log.read_text().splitlines(), ['dotfiles-wifi'])
+                    subprocess.run([launcher, 'dotfiles-bluetooth', 'Bluetooth', 'bluetui'], env=env, timeout=3)
+                    self.assertEqual(log.read_text().splitlines(), ['dotfiles-wifi', 'dotfiles-bluetooth'])
+                finally:
+                    release.touch()
+                    first.wait(timeout=3)
+            subprocess.run(args, env=env, timeout=3, check=True)
+            self.assertEqual(log.read_text().splitlines(), ['dotfiles-wifi', 'dotfiles-bluetooth', 'dotfiles-wifi'])
+
+    def test_system_menu_uses_theme_helper(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            menu = root / SCRIPT.name
+            menu.write_bytes(SCRIPT.read_bytes())
+            helper = root / 'dotfiles-theme'
+            helper.write_text('#!/bin/sh\nif [ "$1" = wofi ]; then printf "Theme\\n"; else printf "%s\\n" "$1"; fi\n')
+            helper.chmod(0o755)
+            wofi = root / 'wofi'
+            wofi.write_text('#!/bin/sh\nexit 1\n')
+            wofi.chmod(0o755)
+            result = subprocess.run(['python3', str(menu), '--menu'], env={'PATH': f'{root}:/usr/bin:/bin'},
+                                    capture_output=True, text=True, timeout=5)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), 'menu')
+
+    def test_wallpaper_opens_theme_wallpaper_menu(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            menu = root / SCRIPT.name
+            menu.write_bytes(SCRIPT.read_bytes())
+            helper = root / 'dotfiles-theme'
+            helper.write_text('#!/bin/sh\nif [ "$1" = wofi ]; then cat >/dev/null; printf "Wallpaper\\n"; '
+                              'else printf "%s\\n" "$@"; fi\n')
+            helper.chmod(0o755)
+            result = subprocess.run(['python3', str(menu), '--menu'], env={'PATH': '/usr/bin:/bin'},
+                                    capture_output=True, text=True, timeout=5)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), 'wallpaper')
+
+    def test_night_light_actions_and_cancel(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            menu = root / SCRIPT.name
+            menu.write_bytes(SCRIPT.read_bytes())
+            wofi = root / 'wofi'
+            wofi.write_text('#!/bin/sh\ncase "$*" in\n'
+                            '  *"System Actions"*) choice="Night Light";;\n'
+                            '  *"Night Light"*) choice="$CHOICE";;\n'
+                            'esac\nwhile IFS= read -r entry; do\n'
+                            '  if [ "$entry" = "$choice" ]; then printf "%s\\n" "$entry"; exit 0; fi\n'
+                            'done\nexit 1\n')
+            wofi.chmod(0o755)
+            hyprctl = root / 'hyprctl'
+            hyprctl.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$HOME/calls"\nprintf "ok\\n"\n')
+            hyprctl.chmod(0o755)
+            for choice, expected in [('Warm now', 'hyprsunset temperature 3700'),
+                                     ('Off for now', 'hyprsunset identity'),
+                                     ('Resume schedule', 'hyprsunset reset'), ('', None)]:
+                with self.subTest(choice=choice):
+                    calls = root / 'calls'
+                    calls.unlink(missing_ok=True)
+                    result = subprocess.run(['python3', str(menu), '--menu'],
+                                            env={'PATH': f'{root}:/usr/bin:/bin', 'HOME': directory, 'CHOICE': choice},
+                                            capture_output=True, text=True, timeout=5)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(calls.read_text().splitlines() if calls.exists() else [],
+                                     [expected] if expected else [])
+
+    def test_night_light_reports_ipc_failures(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            menu = root / SCRIPT.name
+            menu.write_bytes(SCRIPT.read_bytes())
+            wofi = root / 'wofi'
+            wofi.write_text('#!/bin/sh\ncase "$*" in\n'
+                            '  *"System Actions"*) printf "Night Light\\n";;\n'
+                            '  *"Night Light failed"*) printf "%s\\n" "$*" > "$HOME/error";;\n'
+                            '  *"Night Light"*) printf "Warm now\\n";;\n'
+                            'esac\n')
+            wofi.chmod(0o755)
+            hyprctl = root / 'hyprctl'
+            for response, code in [('socket unavailable', 0), ('ok', 1), ('', None)]:
+                with self.subTest(response=response, code=code):
+                    if code is None:
+                        hyprctl.unlink(missing_ok=True)
+                    else:
+                        hyprctl.write_text(f'#!/bin/sh\nprintf "%s\\n" "{response}"\nexit {code}\n')
+                        hyprctl.chmod(0o755)
+                    error = root / 'error'
+                    error.unlink(missing_ok=True)
+                    result = subprocess.run(['/usr/bin/python3', str(menu), '--menu'],
+                                            env={'PATH': directory, 'HOME': directory},
+                                            capture_output=True, text=True, timeout=5)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn('Night Light failed', error.read_text())
+
+    def test_power_picker_uses_theme_helper(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            power = root / 'dotfiles-hypr-power'
+            power.write_bytes(SCRIPT.with_name('dotfiles-hypr-power').read_bytes())
+            helper = root / 'dotfiles-theme'
+            helper.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$HOME/args"\nexit 1\n')
+            helper.chmod(0o755)
+            wofi = root / 'wofi'
+            wofi.write_text('#!/bin/sh\nexit 1\n')
+            wofi.chmod(0o755)
+            result = subprocess.run(['/bin/sh', str(power)], env={'PATH': f'{root}:/usr/bin:/bin', 'HOME': directory},
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0)
+            self.assertEqual((root / 'args').read_text().splitlines(), ['wofi', '--dmenu', '--prompt', 'Power'])
 
     def test_unavailable_command_has_no_output(self):
         panel = load_script()

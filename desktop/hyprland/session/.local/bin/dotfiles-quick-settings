@@ -9,6 +9,7 @@ import sys
 
 
 UNIT = 'dotfiles-keep-awake.service'
+THEME = Path(__file__).with_name('dotfiles-theme')
 FLOAT_TUI = str(Path(__file__).with_name('dotfiles-float-tui'))
 BLUETOOTH_COMMAND = [FLOAT_TUI, 'dotfiles-bluetooth', 'Bluetooth', 'bluetui']
 WIFI_COMMAND = [FLOAT_TUI, 'dotfiles-wifi', 'Wi-Fi Networks', 'nmtui', 'connect']
@@ -65,9 +66,11 @@ def power_profile_state():
 
 
 def choose(prompt, entries):
+    command = [str(THEME), 'wofi', '--instance', 'system-actions'] if os.access(THEME, os.X_OK) else ['wofi']
+    height = 88 + 42 * min(len(entries), 10)
     result = subprocess.run(
-        ['wofi', '--dmenu', '--prompt', prompt, '--width', '400', '--lines', str(len(entries)),
-         '--no-custom-entry', '--insensitive', '--cache-file', '/dev/null'],
+        command + ['--dmenu', '--prompt', prompt, '--width', '400', '--height', str(height),
+                   '--no-custom-entry', '--insensitive', '--cache-file', '/dev/null'],
         input='\n'.join(entries) + '\n', capture_output=True, text=True, check=False,
     )
     selection = result.stdout.rstrip('\n')
@@ -79,7 +82,9 @@ def open_wifi():
 
 
 def system_menu():
-    selection = choose('System Actions', ('Power Profile', 'Keep Awake', 'Wi-Fi', 'Bluetooth', 'Power'))
+    entries = ('Power Profile', 'Keep Awake', 'Wi-Fi', 'Bluetooth', 'System Monitor', 'Theme',
+               'Wallpaper', 'Night Light', *POWER_ACTIONS)
+    selection = choose('System Actions', entries)
     if selection == 'Power Profile':
         current, available = power_profile_state()
         entries = {profile.replace('-', ' ').title() + (' (current)' if profile == current else ''): profile
@@ -96,10 +101,26 @@ def system_menu():
         open_wifi()
     elif selection == 'Bluetooth':
         subprocess.Popen(BLUETOOTH_COMMAND, start_new_session=True)
-    elif selection == 'Power':
-        action = choose('Power', POWER_ACTIONS)
-        if action and choose(f'{action}?', ('Cancel', action)) == action:
-            run_power_action(POWER_ACTIONS[action])
+    elif selection == 'System Monitor':
+        subprocess.Popen(['alacritty', '-e', 'btop'], start_new_session=True)
+    elif selection == 'Theme':
+        subprocess.run([str(THEME), 'menu'], check=True)
+    elif selection == 'Wallpaper':
+        subprocess.run([str(THEME), 'wallpaper'], check=True)
+    elif selection == 'Night Light':
+        actions = {'Warm now': ['temperature', '3700'], 'Off for now': ['identity'],
+                   'Resume schedule': ['reset']}
+        action = actions.get(choose('Night Light', actions))
+        if action:
+            try:
+                result = subprocess.run(['hyprctl', 'hyprsunset', *action], capture_output=True, text=True, check=False)
+                failed = result.returncode != 0 or result.stdout.strip() != 'ok'
+            except OSError:
+                failed = True
+            if failed:
+                choose('Night Light failed', ('Hyprsunset is unavailable or returned an error',))
+    elif selection in POWER_ACTIONS and choose(f'{selection}?', ('Cancel', selection)) == selection:
+        run_power_action(POWER_ACTIONS[selection])
 
 
 def main():

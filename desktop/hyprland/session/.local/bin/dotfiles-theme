@@ -1,0 +1,293 @@
+#!/usr/bin/env python3
+import fcntl
+from hashlib import sha256
+import os
+import re
+from pathlib import Path
+import signal
+import shutil
+import subprocess
+import sys
+import tempfile
+
+
+STATE = Path(os.environ.get('XDG_STATE_HOME', Path.home() / '.local/state')).absolute() / 'dotfiles-theme'
+CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', Path.home() / '.config')).absolute()
+WALLPAPERS = {'mocha': 'japan-alley.png', 'gruvbox': 'cool.jpg'}
+LABELS = {'mocha': 'Catppuccin Mocha', 'gruvbox': 'Gruvbox Dark'}
+
+
+def current():
+    try:
+        name = os.readlink(STATE / 'current')
+    except OSError:
+        return 'mocha'
+    return name if name in WALLPAPERS else 'mocha'
+
+
+def atomic_write(path, content):
+    if path.exists() and path.read_text() == content:
+        return
+    fd, name = tempfile.mkstemp(dir=path.parent, prefix='.theme-')
+    try:
+        with os.fdopen(fd, 'w') as stream:
+            stream.write(content)
+        os.replace(name, path)
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)
+
+
+def publish(theme):
+    fd, name = tempfile.mkstemp(dir=STATE, prefix='.current-')
+    os.close(fd)
+    os.unlink(name)
+    try:
+        os.symlink(theme, name)
+        os.replace(name, STATE / 'current')
+    finally:
+        if os.path.lexists(name):
+            os.unlink(name)
+
+
+def wallpaper(theme):
+    return CONFIG / 'hypr/wallpapers' / WALLPAPERS[theme]
+
+
+def available_wallpapers():
+    directory = CONFIG / 'hypr/wallpapers'
+    if any(char in str(directory) for char in (':', ',', '\n', '\r')):
+        return []
+    if not directory.is_dir():
+        return []
+    return sorted(path.name for path in directory.iterdir()
+                  if re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9 _.-]*\.(?:jpg|jpeg|png|webp)',
+                                  path.name, re.IGNORECASE) and path.is_file())
+
+
+def override():
+    try:
+        name = (STATE / 'wallpaper').read_text()
+    except FileNotFoundError:
+        return None
+    return name if name in available_wallpapers() else None
+
+
+def resolved_wallpaper(theme):
+    name = override()
+    return CONFIG / 'hypr/wallpapers' / name if name else wallpaper(theme)
+
+
+def initialize():
+    STATE.mkdir(parents=True, exist_ok=True)
+    for theme in WALLPAPERS:
+        directory = STATE / theme
+        directory.mkdir(exist_ok=True)
+        palette = (CONFIG / 'waybar' / (theme + '.css')).as_uri()
+        for app in ('waybar', 'wofi'):
+            layout = (CONFIG / app / 'style.css').as_uri()
+            atomic_write(directory / (app + '.css'),
+                         f'@import url("{layout}");\n@import url("{palette}");\n')
+        atomic_write(directory / 'hyprpaper.conf',
+                     f'splash = false\n\nwallpaper {{\n    monitor =\n    path = {resolved_wallpaper(theme)}\n    fit_mode = cover\n}}\n')
+    try:
+        valid = os.readlink(STATE / 'current') in WALLPAPERS
+    except OSError:
+        valid = False
+    if not valid:
+        publish('mocha')
+
+
+def apply_wallpaper(path):
+    result = subprocess.run(['hyprctl', 'hyprpaper', 'wallpaper', f',{path},cover'],
+                            capture_output=True, text=True, timeout=5)
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip() or 'hyprpaper failed')
+
+
+def reload_waybar():
+    session = os.environ.get('HYPRLAND_INSTANCE_SIGNATURE')
+    if not session:
+        return
+    style = str(STATE / 'current/waybar.css')
+    for proc in Path('/proc').iterdir():
+        if not proc.name.isdigit():
+            continue
+        try:
+            pidfd = os.pidfd_open(int(proc.name))
+            try:
+                env = (proc / 'environ').read_bytes().split(b'\0')
+                args = (proc / 'cmdline').read_bytes().split(b'\0')
+                if (f'HYPRLAND_INSTANCE_SIGNATURE={session}'.encode() in env
+                        and args and Path(os.fsdecode(args[0])).name == 'waybar'
+                        and any(args[i:i+2] == [b'--style', os.fsencode(style)]
+                                for i in range(len(args) - 1))):
+                    signal.pidfd_send_signal(pidfd, signal.SIGUSR2)
+            finally:
+                os.close(pidfd)
+        except (OSError, ProcessLookupError):
+            continue
+
+
+def switch(theme):
+    for path in (CONFIG / 'waybar/style.css', CONFIG / 'wofi/style.css',
+                 CONFIG / 'waybar' / (theme + '.css'), resolved_wallpaper(theme)):
+        if not path.is_file():
+            raise RuntimeError(f'missing theme asset: {path}')
+    old = current()
+    if old == theme:
+        return
+    session = bool(os.environ.get('HYPRLAND_INSTANCE_SIGNATURE'))
+    change_wallpaper = session and not override()
+    if change_wallpaper:
+        apply_wallpaper(wallpaper(theme))
+    try:
+        publish(theme)
+    except OSError:
+        if change_wallpaper:
+            try:
+                apply_wallpaper(wallpaper(old))
+            except (OSError, RuntimeError, subprocess.TimeoutExpired):
+                pass
+        raise
+    reload_waybar()
+
+
+def wallpaper_menu(selected):
+    names = available_wallpapers()
+    active = resolved_wallpaper(selected).name
+    entries = {'Use theme wallpaper': None}
+    for name in names:
+        label = Path(name).stem.replace('-', ' ').replace('_', ' ').title()
+        entry = f"img:{CONFIG / 'hypr/wallpapers' / name}:text:{label}"
+        if name == active:
+            entry += ' *'
+        entries[entry] = name
+    result = subprocess.run(['wofi', '--dmenu', '--width', '600', '--height', '500',
+                             '--allow-images', '--parse-search', '--define', 'image_size=96',
+                             '--no-custom-entry', '--cache-file', '/dev/null',
+                             '--style', str(STATE / selected / 'wofi.css')],
+                            input='\n'.join(entries) + '\n', capture_output=True, text=True)
+    choice = result.stdout.rstrip('\n')
+    if result.returncode or choice not in entries:
+        return
+    name = entries[choice]
+    with (STATE / 'lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if name is not None and name not in available_wallpapers():
+            return
+        theme = current()
+        old = resolved_wallpaper(theme)
+        target = CONFIG / 'hypr/wallpapers' / name if name else wallpaper(theme)
+        session = bool(os.environ.get('HYPRLAND_INSTANCE_SIGNATURE'))
+        if session:
+            apply_wallpaper(target)
+        try:
+            if name is None:
+                (STATE / 'wallpaper').unlink(missing_ok=True)
+            else:
+                atomic_write(STATE / 'wallpaper', name)
+        except OSError:
+            if session:
+                try:
+                    apply_wallpaper(old)
+                except (OSError, RuntimeError, subprocess.TimeoutExpired):
+                    pass
+            raise
+
+
+def wofi_kind(args):
+    for option, prefix in (('--prompt', 'prompt:'), ('--show', 'mode:')):
+        for index, value in enumerate(args):
+            if value.startswith(option + '='):
+                return prefix + value.split('=', 1)[1]
+            if value == option and index + 1 < len(args):
+                return prefix + args[index + 1]
+    return 'dmenu' if '--dmenu' in args else 'wofi'
+
+
+def run_once(kind, args):
+    runtime = os.environ.get('XDG_RUNTIME_DIR')
+    directory = Path(runtime) / 'dotfiles-wofi' if runtime else STATE / 'wofi-locks'
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    session = (os.environ.get('HYPRLAND_INSTANCE_SIGNATURE') or os.environ.get('WAYLAND_DISPLAY') or '')
+    key = sha256(f'{session}\0{kind}'.encode()).hexdigest()
+    with (directory / key).open('a') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return 1
+        return run(args)
+
+
+def run(args):
+    STATE.mkdir(parents=True, exist_ok=True)
+    with (STATE / 'lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        initialize()
+        selected = current()
+        if args[0] == 'set':
+            switch(args[1])
+            return 0
+    if args[0] == 'current':
+        print(selected)
+    elif args[0] == 'wallpaper':
+        wallpaper_menu(selected)
+    elif args[0] == 'menu':
+        choices = ''.join(f'{label}{" *" if theme == selected else ""}\n' for theme, label in LABELS.items())
+        result = subprocess.run(['wofi', '--dmenu', '--width', '400', '--height', '172',
+                                 '--no-custom-entry', '--cache-file', '/dev/null',
+                                 '--style', str(STATE / selected / 'wofi.css')],
+                                input=choices, capture_output=True, text=True)
+        if result.returncode:
+            return 0
+        choice = result.stdout.strip().removesuffix(' *')
+        for theme, label in LABELS.items():
+            if choice == label:
+                with (STATE / 'lock').open('a') as lock:
+                    fcntl.flock(lock, fcntl.LOCK_EX)
+                    switch(theme)
+                break
+    else:
+        app = args[0]
+        if app == 'waybar':
+            command = ['waybar', '--style', str(STATE / 'current/waybar.css')]
+        elif app == 'hyprpaper':
+            command = ['hyprpaper', '--config', str(STATE / selected / 'hyprpaper.conf')]
+        else:
+            command = ['wofi', '--style', str(STATE / selected / 'wofi.css'), *args[1:]]
+            return subprocess.run(command, check=False).returncode
+        os.execvp(command[0], command)
+    return 0
+
+
+def main():
+    args = sys.argv[1:]
+    if not args:
+        return 2
+    if args[0] == 'wofi':
+        options = args[1:]
+        if options[:1] == ['--instance']:
+            if len(options) < 3:
+                return 2
+            return run_once('explicit:' + options[1], ['wofi', *options[2:]])
+        return run_once(wofi_kind(options), args)
+    if args in (['menu'], ['wallpaper']):
+        return run_once(args[0], args)
+    if args in (['current'], ['waybar'], ['hyprpaper']) or (
+            len(args) == 2 and args[0] == 'set' and args[1] in WALLPAPERS):
+        return run(args)
+    return 2
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+        message = f'dotfiles-theme: {error}'
+        print(message, file=sys.stderr)
+        notifier = shutil.which('notify-send') if sys.argv[1:] in (['menu'], ['wallpaper']) else None
+        if notifier:
+            subprocess.run([notifier, 'Wallpaper switch failed' if sys.argv[1:] == ['wallpaper']
+                            else 'Theme switch failed', str(error)], check=False)
+        sys.exit(1)
