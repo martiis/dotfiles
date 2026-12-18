@@ -28,7 +28,7 @@ hl.config({
     input = {
         kb_layout = "us,lt",
         kb_options = "grp:alt_shift_toggle",
-        follow_mouse = 1,
+        follow_mouse = 2,
         touchpad = { natural_scroll = true },
     },
 })
