@@ -40,6 +40,14 @@ hl.window_rule({
     no_focus = true,
 })
 hl.window_rule({ name = "float-pavucontrol", match = { class = "^org.pulseaudio.pavucontrol$" }, float = true })
+hl.window_rule({
+    name = "float-wifi-picker",
+    match = { class = "^dotfiles-wifi$" },
+    float = true,
+    size = "576 380",
+    center = true,
+    border_size = 0,
+})
 hl.window_rule({ name = "float-polkit-agent", match = { class = "^org.hyprland.polkit-agent$" }, float = true })
 
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
@@ -47,6 +55,7 @@ hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 hl.on("hyprland.start", function()
     hl.exec_cmd("waybar")
     hl.exec_cmd("swaync")
+    hl.exec_cmd("command -v tailscale >/dev/null && exec tailscale systray --theme dark:nobg")
     hl.exec_cmd("hypridle")
     hl.exec_cmd("hyprpaper")
     hl.exec_cmd("hyprsunset")

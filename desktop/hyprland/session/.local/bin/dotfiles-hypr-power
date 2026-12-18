@@ -1,6 +1,10 @@
 #!/bin/sh
 
-choice=$(printf 'Lock\nLogout\nSuspend\nRestart\nShutdown\n' | wofi --dmenu --prompt Power) || exit 0
+case $# in
+    0) choice=$(printf 'Lock\nLogout\nSuspend\nRestart\nShutdown\n' | wofi --dmenu --prompt Power) || exit 0 ;;
+    1) choice=$1 ;;
+    *) exit 2 ;;
+esac
 
 case "$choice" in
     Lock) hyprlock ;;
@@ -8,4 +12,5 @@ case "$choice" in
     Suspend) systemctl suspend ;;
     Restart) systemctl reboot ;;
     Shutdown) systemctl poweroff ;;
+    *) [ "$#" -eq 0 ] || exit 2 ;;
 esac
