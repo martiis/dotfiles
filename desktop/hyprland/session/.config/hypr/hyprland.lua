@@ -42,6 +42,7 @@ hl.on("hyprland.start", function()
 end)
 
 hl.bind("SUPER + RETURN", hl.dsp.exec_cmd("alacritty"))
+hl.bind("SUPER + SHIFT + RETURN", hl.dsp.exec_cmd("herdr-app"))
 hl.bind("SUPER + W", hl.dsp.window.close())
 hl.bind("SUPER + M", hl.dsp.exec_cmd('"$HOME/.local/bin/dotfiles-hypr-power"'))
 hl.bind("SUPER + E", hl.dsp.exec_cmd("nautilus"))

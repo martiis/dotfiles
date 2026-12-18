@@ -36,6 +36,7 @@ on the session.
 | Shortcut | Action |
 | --- | --- |
 | Super+Enter | Open Alacritty |
+| Super+Shift+Enter | Open Herdr App if installed |
 | Super+Space | Open the application launcher |
 | Super+L | Lock the screen |
 | Super+M | Open the power menu. Choose Logout to return to the login screen. |
