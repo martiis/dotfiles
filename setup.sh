@@ -17,6 +17,7 @@ case "${1:-}" in
       '  install         Preview or apply the base setup. See install --help.' \
       '  packages        Preview or install base packages and plugins.' \
       '  stow            Preview or link the base configs.' \
+      '  hyprland        Preview or link the Hyprland session. Add --packages for Arch packages.' \
       '  gnome-terminal  Preview or link the GNOME terminal list without importing preferences.' \
       '  migrate-links   Preview or relink existing v3 file symlinks to the new layout.' \
       '  update-zshrc    Preview or update the managed Zsh block.' \
@@ -27,6 +28,9 @@ case "${1:-}" in
     command=$1
     shift
     exec bash "$SCRIPT_DIR/scripts/$command.sh" "$@" ;;
+  hyprland)
+    shift
+    exec bash "$SCRIPT_DIR/scripts/hyprland.sh" "$@" ;;
   gnome-terminal)
     shift
     parse_apply "$@"

@@ -1,0 +1,5 @@
+HYPRLAND_PACKAGES=(hyprland hyprpaper hypridle hyprlock hyprsunset hyprpolkitagent
+  xdg-desktop-portal-hyprland xdg-desktop-portal-gtk waybar swaync wofi
+  alacritty nautilus btop pavucontrol cliphist wl-clipboard wireplumber
+  brightnessctl playerctl grim slurp jq xdg-user-dirs xdg-utils procps-ng
+  ttf-meslo-nerd)

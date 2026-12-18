@@ -1,8 +1,8 @@
 # Dotfiles
 
 Use the shared dotfiles on Arch Linux or Ubuntu 24.04 LTS. GNOME preferences
-and the GNOME terminal list are separate choices. The standalone Hyprland
-setup is still in [`v1/`](#standalone-hyprland-setup).
+and the GNOME terminal list are separate choices. On Arch, you can also
+[set up Hyprland](docs/hyprland.md) without changing your GNOME session.
 
 ```sh
 git clone https://github.com/martiis/dotfiles.git
@@ -35,20 +35,9 @@ See the [migration limits](docs/setup.md#move-existing-v3-links).
 | `stow/` | Shared app packages for GNU Stow |
 | `distro/` | Base package lists for Arch and Ubuntu |
 | `desktop/gnome/` | dconf settings and the GNOME terminal list |
+| `desktop/hyprland/` | Optional Hyprland session and companion configs |
 | `templates/` | Managed Git and Zsh blocks, plus local examples |
 | `scripts/`, `tests/` | Installer helpers and tests |
 
-## Standalone Hyprland setup
-
-The standalone Arch configs in `v1/` are not part of `setup.sh`. Use the
-shared terminal config or the legacy Kitty config, and review `v1/` for
-session dependencies before using it. To preview selected packages:
-
-```sh
-stow --no-folding -d v1 -n -v -t "$HOME" hyprland kitty waybar
-```
-
-Back up and move aside any conflicting files, then rerun without `-n` to link.
-Use `-R` to restow or `-D` to unlink. Add `-n` to preview either operation.
-Some legacy and shared packages manage the same paths. Do not link both for
-those paths.
+The old `v1/` Hyprland setup remains as a reference. Don't link it alongside
+the current Hyprland package. Both manage some of the same paths.
