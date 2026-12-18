@@ -5,9 +5,29 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 
 
 UNIT = 'dotfiles-keep-awake.service'
+FLOAT_TUI = str(Path(__file__).with_name('dotfiles-float-tui'))
+BLUETOOTH_COMMAND = [FLOAT_TUI, 'dotfiles-bluetooth', 'Bluetooth', 'bluetui']
+WIFI_COMMAND = [FLOAT_TUI, 'dotfiles-wifi', 'Wi-Fi Networks', 'nmtui', 'connect']
+WIFI_COLORS = (
+    'root=lightgray,black;window=white,black;border=black,black;shadow=black,black;'
+    'title=brightcyan,black;listbox=white,black;actlistbox=black,cyan;sellistbox=brightcyan,black;'
+    'actsellistbox=black,cyan;button=black,cyan;actbutton=black,brightcyan;compactbutton=white,black;'
+    'label=white,black;entry=black,lightgray;textbox=white,black;helpline=lightgray,black;roottext=lightgray,black'
+)
+POWER_ACTIONS = {'Suspend': 'Suspend', 'Log Out': 'Logout', 'Restart': 'Restart', 'Shut Down': 'Shutdown'}
+
+
+def run_power_action(action):
+    helper = Path(__file__).with_name('dotfiles-hypr-power')
+    subprocess.run([str(helper), action], check=True)
+
+
+def is_keep_awake():
+    return subprocess.run(['systemctl', '--user', 'is-active', '--quiet', UNIT], check=False).returncode == 0
 
 
 def set_keep_awake(enabled):
@@ -42,6 +62,44 @@ def power_profile_state():
     except (ValueError, KeyError, IndexError, TypeError):
         return '', []
     return active, profiles
+
+
+def choose(prompt, entries):
+    result = subprocess.run(
+        ['wofi', '--dmenu', '--prompt', prompt, '--width', '400', '--lines', str(len(entries)),
+         '--no-custom-entry', '--insensitive', '--cache-file', '/dev/null'],
+        input='\n'.join(entries) + '\n', capture_output=True, text=True, check=False,
+    )
+    selection = result.stdout.rstrip('\n')
+    return selection if result.returncode == 0 and selection in entries else None
+
+
+def open_wifi():
+    subprocess.Popen(WIFI_COMMAND, env={**os.environ, 'NEWT_COLORS': WIFI_COLORS}, start_new_session=True)
+
+
+def system_menu():
+    selection = choose('System Actions', ('Power Profile', 'Keep Awake', 'Wi-Fi', 'Bluetooth', 'Power'))
+    if selection == 'Power Profile':
+        current, available = power_profile_state()
+        entries = {profile.replace('-', ' ').title() + (' (current)' if profile == current else ''): profile
+                   for profile in available}
+        profile = entries.get(choose('Power Profile', entries or ('No power profiles available',)))
+        if profile and profile != current:
+            subprocess.run(['powerprofilesctl', 'set', profile], check=True)
+    elif selection == 'Keep Awake':
+        enabled = is_keep_awake()
+        action = 'Turn Off' if enabled else 'Turn On'
+        if choose(f'Keep Awake: {"On" if enabled else "Off"}', (action,)) == action:
+            set_keep_awake(not enabled)
+    elif selection == 'Wi-Fi':
+        open_wifi()
+    elif selection == 'Bluetooth':
+        subprocess.Popen(BLUETOOTH_COMMAND, start_new_session=True)
+    elif selection == 'Power':
+        action = choose('Power', POWER_ACTIONS)
+        if action and choose(f'{action}?', ('Cancel', action)) == action:
+            run_power_action(POWER_ACTIONS[action])
 
 
 def main():
@@ -219,7 +277,7 @@ def main():
 
         actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, homogeneous=True)
         awake = Gtk.ToggleButton(label='Keep Awake')
-        awake.set_active(subprocess.run(['systemctl', '--user', 'is-active', '--quiet', UNIT], check=False).returncode == 0)
+        awake.set_active(is_keep_awake())
         def toggle_awake(button):
             try:
                 set_keep_awake(button.get_active())
@@ -237,10 +295,12 @@ def main():
 
         awake_handler = awake.connect('toggled', toggle_awake)
         actions.pack_start(awake, True, True, 0)
-        bluetooth = Gtk.Button(label='Bluetooth settings')
-        bluetooth.set_sensitive(shutil.which('gnome-control-center') is not None)
-        bluetooth.connect('clicked', lambda button: subprocess.Popen(
-            ['gnome-control-center', 'bluetooth'], env={**os.environ, 'XDG_CURRENT_DESKTOP': 'GNOME'}))
+        bluetooth = Gtk.Button(label='Bluetooth')
+        bluetooth.set_sensitive(shutil.which('bluetui') is not None)
+        def open_bluetooth(_button):
+            subprocess.Popen(BLUETOOTH_COMMAND, start_new_session=True)
+            window.destroy()
+        bluetooth.connect('clicked', open_bluetooth)
         actions.pack_start(bluetooth, True, True, 0)
         box.pack_start(actions, False, False, 0)
 
@@ -285,9 +345,8 @@ def main():
         def apply_power(_button):
             if pending_action is None:
                 return
-            helper = Path(__file__).with_name('dotfiles-hypr-power')
             try:
-                subprocess.run([str(helper), pending_action[1]], check=True)
+                run_power_action(pending_action[1])
             except (OSError, subprocess.CalledProcessError):
                 prompt.set_text('Action failed')
             else:
@@ -302,8 +361,7 @@ def main():
                 window.destroy()
             return True
 
-        for label, action in [('Suspend', 'Suspend'), ('Log Out', 'Logout'),
-                              ('Restart', 'Restart'), ('Shut Down', 'Shutdown')]:
+        for label, action in POWER_ACTIONS.items():
             button = Gtk.Button(label=label)
             button.connect('clicked', request_power, action)
             power_actions.pack_start(button, True, True, 0)
@@ -317,4 +375,9 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    if sys.argv[1:] == ['--menu']:
+        system_menu()
+    elif sys.argv[1:] == ['--wifi']:
+        open_wifi()
+    else:
+        main()

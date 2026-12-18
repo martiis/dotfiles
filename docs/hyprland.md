@@ -38,8 +38,12 @@ on the session.
 | Super+Enter | Open Alacritty |
 | Super+Shift+Enter | Open Herdr App if installed |
 | Super+Space | Open the application launcher |
+| Super+Shift+Space | Open System Actions for power profiles, Keep Awake, Wi-Fi, Bluetooth, and session power actions |
 | Super+L | Lock the screen |
 | Super+M | Open the power menu. Choose Logout to return to the login screen. |
+
+The Wi-Fi picker uses NetworkManager. On a fresh setup, it needs a running
+`NetworkManager.service`.
 
 To go back, select GNOME at your next login.
 

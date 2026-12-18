@@ -57,7 +57,7 @@
     "tooltip-format-wifi": "{essid} ({frequency} GHz)\n⇣{bandwidthDownBytes}  ⇡{bandwidthUpBytes}",
     "tooltip-format-ethernet": "⇣{bandwidthDownBytes}  ⇡{bandwidthUpBytes}",
     "tooltip-format-disconnected": "Disconnected",
-    "on-click": "alacritty --class dotfiles-wifi --title 'Wi-Fi Networks' -o window.opacity=1.0 window.padding.x=0 window.padding.y=0 -e env NEWT_COLORS='root=lightgray,black;window=white,black;border=black,black;shadow=black,black;title=brightcyan,black;listbox=white,black;actlistbox=black,cyan;sellistbox=brightcyan,black;actsellistbox=black,cyan;button=black,cyan;actbutton=black,brightcyan;compactbutton=white,black;label=white,black;entry=black,lightgray;textbox=white,black;helpline=lightgray,black;roottext=lightgray,black' nmtui connect",
+    "on-click": "$HOME/.local/bin/dotfiles-quick-settings --wifi",
     "interval": 3,
     "spacing": 1,
   },

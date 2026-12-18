@@ -1,0 +1,23 @@
+#!/bin/sh
+class=$1 title=$2
+shift 2
+
+alacritty --class "$class" --title "$title" \
+    -o window.opacity=1.0 window.padding.x=0 window.padding.y=0 -e "$@" &
+pid=$!
+
+# Hyprland's follow_mouse can return keyboard focus to the window under the pointer.
+i=0
+while [ "$i" -lt 40 ]; do
+    center=$(hyprctl -j clients 2>/dev/null | jq -r --arg class "$class" \
+        '.[] | select(.class == $class) | "\(.at[0] + (.size[0] / 2 | floor)) \(.at[1] + (.size[1] / 2 | floor))"' | head -n 1)
+    if [ -n "$center" ]; then
+        set -- $center
+        hyprctl dispatch "hl.dsp.cursor.move({x=$1,y=$2})" >/dev/null
+        break
+    fi
+    i=$((i + 1))
+    sleep 0.05
+done
+
+wait "$pid"

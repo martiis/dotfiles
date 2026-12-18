@@ -55,7 +55,13 @@ hl.window_rule({
     float = true,
     size = "576 380",
     center = true,
-    border_size = 0,
+})
+hl.window_rule({
+    name = "float-bluetooth-picker",
+    match = { class = "^dotfiles-bluetooth$" },
+    float = true,
+    size = "576 380",
+    center = true,
 })
 hl.window_rule({ name = "float-polkit-agent", match = { class = "^org.hyprland.polkit-agent$" }, float = true })
 
@@ -81,6 +87,7 @@ hl.bind("SUPER + W", hl.dsp.window.close())
 hl.bind("SUPER + M", hl.dsp.exec_cmd('"$HOME/.local/bin/dotfiles-hypr-power"'))
 hl.bind("SUPER + E", hl.dsp.exec_cmd("nautilus"))
 hl.bind("SUPER + SPACE", hl.dsp.exec_cmd("wofi --show drun"))
+hl.bind("SUPER + SHIFT + SPACE", hl.dsp.exec_cmd('"$HOME/.local/bin/dotfiles-quick-settings" --menu'))
 hl.bind("SUPER + B", hl.dsp.exec_cmd("xdg-open https://www.google.com"))
 hl.bind("SUPER + SHIFT + V", hl.dsp.exec_cmd([[selection=$(cliphist list | wofi --dmenu --prompt "Clipboard") &&
     [ -n "$selection" ] && file=$(mktemp) && trap 'rm -f -- "$file"' EXIT &&
