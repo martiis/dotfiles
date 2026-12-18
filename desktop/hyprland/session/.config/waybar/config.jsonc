@@ -66,14 +66,14 @@
     "return-type": "json",
     "format": "{icon}",
     "format-icons": {
-      "notification": "",
+      "notification": "",
       "none": "",
       "dnd-notification": "",
-      "dnd-none": "",
-      "inhibited-notification": "",
+      "dnd-none": "",
+      "inhibited-notification": "",
       "inhibited-none": "",
       "dnd-inhibited-notification": "",
-      "dnd-inhibited-none": "",
+      "dnd-inhibited-none": "",
     },
     "on-click": "swaync-client --toggle-panel",
   },
@@ -84,7 +84,7 @@
   },
   "battery": {
     "format": "{icon} {capacity}%",
-    "format-plugged": "",
+    "format-plugged": " {capacity}%",
     "format-icons": {
       "charging": ["󰢜 ", "󰂆 ", "󰂇 ", "󰂈 ", "󰢝 ", "󰂉 ", "󰢞 ", "󰂊 ", "󰂋 ", "󰂅 "],
       "default": ["󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"],

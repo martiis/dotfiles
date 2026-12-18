@@ -89,6 +89,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd([[command -v swayosd-server >/dev/null && exec "$HOME/.local/bin/dotfiles-notification-panel" swayosd-server]])
     hl.exec_cmd([["$HOME/.local/bin/dotfiles-osd" watch-layout]])
     hl.exec_cmd([[command -v tailscale >/dev/null && exec "$HOME/.local/bin/dotfiles-theme" tailscale]])
+    hl.exec_cmd([[command -v netbird-ui >/dev/null && exec netbird-ui]])
     hl.exec_cmd("hypridle")
     hl.exec_cmd([["$HOME/.local/bin/dotfiles-theme" hyprpaper]])
     hl.exec_cmd("hyprsunset")
@@ -106,7 +107,7 @@ hl.bind("SUPER + SPACE", hl.dsp.exec_cmd([["$HOME/.local/bin/dotfiles-theme" wof
 hl.bind("SUPER + SHIFT + SPACE", hl.dsp.exec_cmd('"$HOME/.local/bin/dotfiles-quick-settings" --menu'), { description = "Quick settings" })
 hl.bind("SUPER + slash", hl.dsp.exec_cmd('"$HOME/.local/bin/dotfiles-shortcuts"'), { description = "Open shortcut guide" })
 hl.bind("SUPER + N", hl.dsp.exec_cmd("swaync-client --toggle-panel"), { description = "Toggle notification center" })
-hl.bind("SUPER + B", hl.dsp.exec_cmd("xdg-open https://www.google.com"), { description = "Open browser" })
+hl.bind("SUPER + B", hl.dsp.exec_cmd("firefox --new-window about:blank"), { description = "Open a new Firefox window" })
 hl.bind("SUPER + SHIFT + V", hl.dsp.exec_cmd([[selection=$(cliphist list | "$HOME/.local/bin/dotfiles-theme" wofi --dmenu --prompt "Clipboard") &&
     [ -n "$selection" ] && file=$(mktemp) && trap 'rm -f -- "$file"' EXIT &&
     printf '%s\n' "$selection" | cliphist decode > "$file" && wl-copy < "$file"]]), { description = "Clipboard history" })

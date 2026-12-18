@@ -1,4 +1,5 @@
 @import "mocha.css";
+@define-color workspace_active_text @bar_accent;
 
 * {
     font-family: "MesloLGS Nerd Font", monospace;
@@ -43,7 +44,7 @@ window#waybar { background: transparent; }
     box-shadow: inset 0 -2px @bar_accent;
 }
 
-#workspaces button.active label { color: @bar_accent; font-weight: bold; }
+#workspaces button.active label { color: @workspace_active_text; font-weight: bold; }
 
 #workspaces button.urgent { background: alpha(@bar_alert, 0.18); }
 #workspaces button.urgent label { color: @bar_alert; }

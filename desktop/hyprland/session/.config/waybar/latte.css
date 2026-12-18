@@ -2,6 +2,7 @@
 @define-color bar_edge #ccd0da;
 @define-color bar_text #4c4f69;
 @define-color bar_muted #5c5f77;
+@define-color workspace_active_text @bar_text;
 @define-color bar_accent #7287fd;
 @define-color bar_brand #1e66f5;
 @define-color bar_alert #d20f39;
