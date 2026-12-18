@@ -25,6 +25,7 @@ class GnomeSettingsTests(unittest.TestCase):
             "org/gnome/desktop/peripherals/touchpad",
             "org/gnome/settings-daemon/plugins/media-keys",
             "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0",
+            "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/herdr-app",
             "org/gnome/shell", "org/gnome/shell/keybindings",
         }
         self.assertEqual(set(self.config.sections()), expected)
@@ -38,6 +39,15 @@ class GnomeSettingsTests(unittest.TestCase):
         ]
         self.assertEqual(ast.literal_eval(shortcut["command"]), "/usr/bin/alacritty")
         self.assertEqual(ast.literal_eval(shortcut["binding"]), "<Super>Return")
+
+    def test_herdr_app_shortcut_is_registered(self):
+        media_keys = "org/gnome/settings-daemon/plugins/media-keys"
+        path = f"{media_keys}/custom-keybindings/herdr-app"
+        paths = ast.literal_eval(self.config[media_keys]["custom-keybindings"])
+        self.assertIn(f"/{path}/", paths)
+        shortcut = self.config[path]
+        self.assertEqual(ast.literal_eval(shortcut["binding"]), "<Shift><Super>Return")
+        self.assertEqual(ast.literal_eval(shortcut["command"]), "herdr-app")
 
     def test_workspace_accelerators_have_no_application_binding_conflicts(self):
         application_bindings = self.config["org/gnome/shell/keybindings"]

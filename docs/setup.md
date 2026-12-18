@@ -365,7 +365,7 @@ Open a new shell to load the changes.
 `desktop/gnome/settings.ini` sets appearance, input, windows and workspaces,
 keyboard shortcuts, the default terminal, and enabled extensions. The
 preferences come from GNOME 51. Super+Enter and the default terminal open
-Alacritty.
+Alacritty. Super+Shift+Enter opens Herdr App if installed.
 
 To link the GNOME terminal list without importing preferences:
 
