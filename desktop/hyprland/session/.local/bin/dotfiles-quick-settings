@@ -2,8 +2,6 @@
 import json
 import os
 from pathlib import Path
-import re
-import shutil
 import subprocess
 import sys
 
@@ -21,14 +19,6 @@ WIFI_COLORS = (
     'textbox=default,default;acttextbox=black,cyan;helpline=default,default;roottext=default,default'
 )
 POWER_ACTIONS = {'Suspend': 'Suspend', 'Log Out': 'Logout', 'Restart': 'Restart', 'Shut Down': 'Shutdown'}
-
-
-def theme_colors():
-    state = Path(os.environ.get('XDG_STATE_HOME', Path.home() / '.local/state'))
-    try:
-        return (state / 'dotfiles-theme/current/quick-settings.css').read_bytes()
-    except FileNotFoundError:
-        return b''
 
 
 def run_power_action(action):
@@ -91,8 +81,8 @@ def open_wifi():
 
 
 def system_menu():
-    entries = ('Power Profile', 'Keep Awake', 'Wi-Fi', 'Bluetooth', 'System Monitor', 'Theme',
-               'Wallpaper', 'Screensaver', 'Night Light', *POWER_ACTIONS)
+    entries = ('Wi-Fi', 'Bluetooth', 'Night Light', 'Keep Awake', 'Power Profile',
+               'Theme', 'Wallpaper', 'Screensaver', 'System Monitor', *POWER_ACTIONS)
     selection = choose('System Actions', entries)
     if selection == 'Power Profile':
         current, available = power_profile_state()
@@ -136,271 +126,12 @@ def system_menu():
 
 
 def main():
-    import gi
-    gi.require_version('Gdk', '3.0')
-    gi.require_version('Gtk', '3.0')
-    gi.require_version('GtkLayerShell', '0.1')
-    from gi.repository import Gdk, Gio, GLib, Gtk, GtkLayerShell
-
-    css = b'''
-    @define-color bar_bg #1e1e2e;
-    @define-color bar_edge #313244;
-    @define-color bar_text #cdd6f4;
-    @define-color bar_muted #bac2de;
-    @define-color bar_accent #b4befe;
-    @define-color bar_brand #89b4fa;
-    @define-color bar_alert #f38ba8;
-    ''' + theme_colors() + b'''
-    .quick-settings-backdrop { background: transparent; }
-    .quick-settings {
-        background: @bar_bg;
-        border: 1px solid @bar_edge;
-        border-radius: 16px;
-        padding: 12px;
-    }
-    .quick-settings * {
-        color: @bar_text;
-        font-family: "MesloLGS Nerd Font", monospace;
-        font-size: 14px;
-        text-shadow: none;
-    }
-    .quick-settings .title {
-        font-size: 18px;
-        font-weight: bold;
-        margin: 6px 8px 4px;
-    }
-    .quick-settings .section-label {
-        color: @bar_muted;
-        margin: 3px 8px 0;
-    }
-    .quick-settings .slider-row,
-    .quick-settings button {
-        background: @bar_edge;
-        border-radius: 10px;
-    }
-    .quick-settings .slider-row { padding: 6px 8px; }
-    .quick-settings button {
-        border: none;
-        padding: 6px;
-        box-shadow: none;
-    }
-    .quick-settings button:hover { background: mix(@bar_edge, @bar_text, 0.1); }
-    .quick-settings button:checked { box-shadow: inset 0 0 0 2px @bar_accent; }
-    .quick-settings button.destructive-action { box-shadow: inset 0 0 0 2px @bar_alert; }
-    .quick-settings .power-actions button { padding: 6px 4px; }
-    .quick-settings button:disabled label,
-    .quick-settings scale:disabled value { color: @bar_muted; }
-    .quick-settings button:focus,
-    .quick-settings scale:focus { outline: 2px solid @bar_accent; outline-offset: -2px; }
-    .quick-settings scale { padding: 0 4px; }
-    .quick-settings scale value { color: @bar_muted; }
-    .quick-settings scale trough,
-    .quick-settings scale highlight,
-    .quick-settings scale slider { border: none; border-radius: 8px; box-shadow: none; }
-    .quick-settings scale trough { background: @bar_edge; min-height: 6px; }
-    .quick-settings scale highlight { background: @bar_accent; }
-    .quick-settings scale slider { background: @bar_text; min-width: 14px; min-height: 14px; }
-    '''
-    provider = Gtk.CssProvider()
-    provider.load_from_data(css)
-    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), provider, 600)
-
-    app = Gtk.Application(application_id='org.dotfiles.QuickSettings', flags=Gio.ApplicationFlags.FLAGS_NONE)
-
-    def activate(application):
-        existing = application.get_active_window()
-        if existing:
-            existing.destroy()
-            return
-
-        window = Gtk.ApplicationWindow(application=application, title='Quick Settings')
-        window.get_style_context().add_class('quick-settings-backdrop')
-        GtkLayerShell.init_for_window(window)
-        GtkLayerShell.set_namespace(window, 'dotfiles-quick-settings')
-        GtkLayerShell.set_layer(window, GtkLayerShell.Layer.TOP)
-        for edge in (GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.RIGHT,
-                     GtkLayerShell.Edge.BOTTOM, GtkLayerShell.Edge.LEFT):
-            GtkLayerShell.set_anchor(window, edge, True)
-        GtkLayerShell.set_keyboard_mode(window, GtkLayerShell.KeyboardMode.ON_DEMAND)
-
-        overlay = Gtk.Overlay()
-        window.add(overlay)
-        backdrop = Gtk.EventBox(visible_window=False)
-        backdrop.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
-
-        def dismiss(_widget, _event):
-            window.destroy()
-            return True
-
-        backdrop.connect('button-press-event', dismiss)
-        overlay.add(backdrop)
-        panel = Gtk.EventBox(visible_window=False, halign=Gtk.Align.END, valign=Gtk.Align.START,
-                             margin_top=8, margin_end=8, width_request=340)
-        overlay.add_overlay(panel)
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        box.get_style_context().add_class('quick-settings')
-        panel.add(box)
-        title = Gtk.Label(label='Quick Settings', xalign=0)
-        title.get_style_context().add_class('title')
-        box.pack_start(title, False, False, 0)
-
-        def slider(label, value, command):
-            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-            row.get_style_context().add_class('slider-row')
-            row.pack_start(Gtk.Label(label=label, xalign=0, width_chars=10), False, False, 0)
-            scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
-            scale.set_draw_value(True)
-            scale.set_value_pos(Gtk.PositionType.RIGHT)
-            scale.connect('format-value', lambda _, percent: f'{percent:.0f}%')
-            if value is None:
-                scale.set_sensitive(False)
-            else:
-                scale.set_value(value)
-                pending = None
-
-                def changed(control):
-                    nonlocal pending
-                    if pending is not None:
-                        GLib.source_remove(pending)
-
-                    def apply():
-                        nonlocal pending
-                        pending = None
-                        subprocess.run(command(round(control.get_value())), check=True)
-                        return False
-
-                    pending = GLib.timeout_add(100, apply)
-
-                scale.connect('value-changed', changed)
-            row.pack_start(scale, True, True, 0)
-            box.pack_start(row, False, False, 0)
-
-        volume = output('wpctl', 'get-volume', '@DEFAULT_AUDIO_SINK@')
-        match = re.search(r'Volume:\s*([0-9.]+)', volume)
-        slider('Volume', float(match.group(1)) * 100 if match else None,
-               lambda value: ['wpctl', 'set-volume', '@DEFAULT_AUDIO_SINK@', f'{value}%'])
-        brightness = output('brightnessctl', '--class=backlight', '-m')
-        match = re.search(r',(\d+)%', brightness)
-        slider('Brightness', int(match.group(1)) if match else None,
-               lambda value: ['brightnessctl', '--class=backlight', 'set', f'{max(1, value)}%'])
-
-        profile_label = Gtk.Label(label='Power profile', xalign=0)
-        profile_label.get_style_context().add_class('section-label')
-        box.pack_start(profile_label, False, False, 0)
-        profiles = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6, homogeneous=True)
-        current, available = power_profile_state()
-        if not available:
-            unavailable = Gtk.Button(label='Unavailable')
-            unavailable.set_sensitive(False)
-            profiles.pack_start(unavailable, True, True, 0)
-        group = None
-        for profile in available:
-            button = Gtk.RadioButton.new_with_label_from_widget(group, profile.replace('-', ' ').title())
-            button.set_mode(False)
-            if group is None:
-                group = button
-            button.set_active(profile == current)
-            button.connect('toggled', lambda control, name=profile: subprocess.Popen(['powerprofilesctl', 'set', name]) if control.get_active() else None)
-            profiles.pack_start(button, True, True, 0)
-        box.pack_start(profiles, False, False, 0)
-
-        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, homogeneous=True)
-        awake = Gtk.ToggleButton(label='Keep Awake')
-        awake.set_active(is_keep_awake())
-        def toggle_awake(button):
-            try:
-                set_keep_awake(button.get_active())
-            except (OSError, subprocess.CalledProcessError) as error:
-                button.handler_block(awake_handler)
-                button.set_active(not button.get_active())
-                button.handler_unblock(awake_handler)
-                dialog = Gtk.MessageDialog(transient_for=window, modal=True,
-                                           message_type=Gtk.MessageType.ERROR,
-                                           buttons=Gtk.ButtonsType.CLOSE,
-                                           text='Could not change Keep Awake')
-                dialog.format_secondary_text(str(error))
-                dialog.connect('response', lambda widget, response: widget.destroy())
-                dialog.show()
-
-        awake_handler = awake.connect('toggled', toggle_awake)
-        actions.pack_start(awake, True, True, 0)
-        bluetooth = Gtk.Button(label='Bluetooth')
-        bluetooth.set_sensitive(shutil.which('bluetui') is not None)
-        def open_bluetooth(_button):
-            subprocess.Popen(BLUETOOTH_COMMAND, start_new_session=True)
-            window.destroy()
-        bluetooth.connect('clicked', open_bluetooth)
-        actions.pack_start(bluetooth, True, True, 0)
-        box.pack_start(actions, False, False, 0)
-
-        power_label = Gtk.Label(label='Power', xalign=0)
-        power_label.get_style_context().add_class('section-label')
-        box.pack_start(power_label, False, False, 0)
-        power_actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        power_actions.get_style_context().add_class('power-actions')
-        box.pack_start(power_actions, False, False, 0)
-
-        confirmation = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.NONE)
-        confirm_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        confirm_row.get_style_context().add_class('slider-row')
-        prompt = Gtk.Label(xalign=0)
-        cancel = Gtk.Button(label='Cancel')
-        confirm = Gtk.Button()
-        confirm_row.pack_start(prompt, True, True, 0)
-        confirm_row.pack_start(cancel, False, False, 0)
-        confirm_row.pack_start(confirm, False, False, 0)
-        confirmation.add(confirm_row)
-        box.pack_start(confirmation, False, False, 0)
-
-        pending_action = None
-
-        def request_power(button, action):
-            nonlocal pending_action
-            pending_action = (button, action)
-            label = button.get_label()
-            prompt.set_text(f'{label}?')
-            confirm.set_label(label)
-            confirm.get_style_context().add_class('destructive-action')
-            confirmation.set_reveal_child(True)
-            cancel.grab_focus()
-
-        def cancel_power(_button=None):
-            nonlocal pending_action
-            confirmation.set_reveal_child(False)
-            if pending_action is not None:
-                pending_action[0].grab_focus()
-                pending_action = None
-
-        def apply_power(_button):
-            if pending_action is None:
-                return
-            try:
-                run_power_action(pending_action[1])
-            except (OSError, subprocess.CalledProcessError):
-                prompt.set_text('Action failed')
-            else:
-                window.destroy()
-
-        def handle_escape(_widget, event):
-            if event.keyval != Gdk.KEY_Escape:
-                return False
-            if pending_action is not None:
-                cancel_power()
-            else:
-                window.destroy()
-            return True
-
-        for label, action in POWER_ACTIONS.items():
-            button = Gtk.Button(label=label)
-            button.connect('clicked', request_power, action)
-            power_actions.pack_start(button, True, True, 0)
-        cancel.connect('clicked', cancel_power)
-        confirm.connect('clicked', apply_power)
-        window.connect('key-press-event', handle_escape)
-        window.show_all()
-
-    app.connect('activate', activate)
-    app.run(None)
+    config = Path(__file__).resolve().parents[2] / '.config/quickshell/quick-settings'
+    if not (config / 'shell.qml').is_file():
+        config = Path(os.environ.get('XDG_CONFIG_HOME', Path.home() / '.config')) / 'quickshell/quick-settings'
+    if subprocess.run(['qs', 'ipc', '-p', str(config), 'call', 'quickSettings', 'dismiss'],
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False).returncode != 0:
+        os.execvp('qs', ['qs', '-p', str(config), '--no-duplicate'])
 
 
 if __name__ == '__main__':

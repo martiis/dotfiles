@@ -53,7 +53,7 @@ last until the next scheduled change or until you resume the schedule.
 Click the Arch logo for a read-only, searchable list of shortcuts. Waybar shows
 audio input and screen-sharing indicators only while they are active.
 
-The workspace map uses Quickshell. Install it through the
+Quick Settings and the workspace map use Quickshell. Install it through the
 Hyprland package setup above. Press Super+grave to toggle the workspace map.
 
 The Wi-Fi picker uses NetworkManager. On a fresh setup, it needs a running

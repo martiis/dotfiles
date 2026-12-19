@@ -22,14 +22,59 @@ def load_script():
 
 
 class QuickSettingsTest(unittest.TestCase):
-    def test_selected_theme_colors_and_missing_state_fallback(self):
-        panel = load_script()
-        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {'XDG_STATE_HOME': directory}):
-            self.assertEqual(panel.theme_colors(), b'')
-            path = Path(directory) / 'dotfiles-theme/current/quick-settings.css'
-            path.parent.mkdir(parents=True)
-            path.write_text('@define-color bar_bg #123456;\n')
-            self.assertEqual(panel.theme_colors(), b'@define-color bar_bg #123456;\n')
+    def test_quickshell_panel_has_controls_and_async_state_reads(self):
+        qml = (SCRIPT.parents[2] / '.config/quickshell/quick-settings/shell.qml').read_text()
+        for control in ('Volume', 'Brightness', 'Power profile', 'Keep Awake', 'Bluetooth',
+                        'Suspend', 'Log Out', 'Restart', 'Shut Down'):
+            self.assertIn(control, qml)
+        for command in ('wpctl', 'brightnessctl', 'busctl', 'systemctl', 'dotfiles-hypr-power'):
+            self.assertIn(command, qml)
+        self.assertIn('Process {', qml)
+        self.assertIn('sequence: "Escape"', qml)
+
+    def test_default_toggles_quickshell(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            qs = root / 'qs'
+            qs.write_text('#!/bin/sh\nprintf "%s\n" "$*" >> "$CALLS"\n'
+                          'case "$1" in ipc) exit "${IPC_STATUS}";; esac\n')
+            qs.chmod(0o755)
+            config = SCRIPT.resolve().parents[2] / '.config/quickshell/quick-settings'
+            for status, expected in [(0, [f'ipc -p {config} call quickSettings dismiss']),
+                                     (1, [f'ipc -p {config} call quickSettings dismiss',
+                                          f'-p {config} --no-duplicate'])]:
+                calls = root / 'calls'
+                calls.unlink(missing_ok=True)
+                result = subprocess.run(['/usr/bin/python3', str(SCRIPT)],
+                                        env={'PATH': directory, 'CALLS': str(calls), 'IPC_STATUS': str(status)},
+                                        capture_output=True, text=True, timeout=5)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(calls.read_text().splitlines(), expected)
+
+    def test_launcher_uses_installed_config_when_source_config_is_absent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            launcher = root / 'bin/dotfiles-quick-settings'
+            launcher.parent.mkdir()
+            launcher.write_bytes(SCRIPT.read_bytes())
+            qs = root / 'bin/qs'
+            qs.write_text('#!/bin/sh\nprintf "%s\n" "$*" >> "$CALLS"\n'
+                          'case "$1" in ipc) exit 1;; esac\n')
+            qs.chmod(0o755)
+            calls = root / 'calls'
+            result = subprocess.run(['/usr/bin/python3', str(launcher)],
+                                    env={'PATH': str(qs.parent), 'HOME': directory, 'CALLS': str(calls)},
+                                    capture_output=True, text=True, timeout=5)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            config = root / '.config/quickshell/quick-settings'
+            self.assertEqual(calls.read_text().splitlines(),
+                             [f'ipc -p {config} call quickSettings dismiss', f'-p {config} --no-duplicate'])
+
+    def test_quickshell_palette_matches_generated_theme_file(self):
+        qml = (SCRIPT.parents[2] / '.config/quickshell/quick-settings/shell.qml').read_text()
+        theme = SCRIPT.with_name('dotfiles-theme').read_text()
+        self.assertIn('/dotfiles-theme/current/quick-settings.css', qml)
+        self.assertIn("atomic_write(directory / 'quick-settings.css', css)", theme)
 
     def test_power_shortcuts_dispatch_only_supported_actions(self):
         helper = SCRIPT.with_name('dotfiles-hypr-power')
