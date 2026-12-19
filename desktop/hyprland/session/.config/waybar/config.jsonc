@@ -91,6 +91,8 @@
   },
   "battery": {
     "format": "{icon} {capacity}%",
+    "format-discharging": "{icon} {capacity}% {time}",
+    "format-time": "({H}:{m})",
     "format-plugged": " {capacity}%",
     "format-icons": {
       "charging": ["󰢜 ", "󰂆 ", "󰂇 ", "󰂈 ", "󰢝 ", "󰂉 ", "󰢞 ", "󰂊 ", "󰂋 ", "󰂅 "],
