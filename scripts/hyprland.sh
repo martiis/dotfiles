@@ -22,6 +22,11 @@ if [[ $packages == true ]]; then
   [[ $PACKAGE_MANAGER == pacman ]] || die 'Hyprland package installation supports Arch only.'
   source "$SCRIPT_DIR/distro/arch/hyprland.sh"
   install_packages "${HYPRLAND_PACKAGES[@]}"
+  if [[ $APPLY == true ]]; then
+    pipx install 'terminaltexteffects==0.15.0'
+  else
+    info 'Would install TerminalTextEffects 0.15.0 with pipx for the screensaver.'
+  fi
 fi
 if [[ $APPLY == true ]]; then
   stow --no-folding -d "$SCRIPT_DIR/desktop/hyprland" -t "$HOME" session

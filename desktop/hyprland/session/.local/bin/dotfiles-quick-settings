@@ -92,7 +92,7 @@ def open_wifi():
 
 def system_menu():
     entries = ('Power Profile', 'Keep Awake', 'Wi-Fi', 'Bluetooth', 'System Monitor', 'Theme',
-               'Wallpaper', 'Night Light', *POWER_ACTIONS)
+               'Wallpaper', 'Screensaver', 'Night Light', *POWER_ACTIONS)
     selection = choose('System Actions', entries)
     if selection == 'Power Profile':
         current, available = power_profile_state()
@@ -110,6 +110,8 @@ def system_menu():
         open_wifi()
     elif selection == 'Bluetooth':
         subprocess.Popen(BLUETOOTH_COMMAND, start_new_session=True)
+    elif selection == 'Screensaver':
+        subprocess.run(['qs', '-n', '-d', '-c', 'screensaver'], check=True)
     elif selection == 'System Monitor':
         subprocess.Popen([str(Path(__file__).with_name('dotfiles-alacritty')), '-e',
                           str(Path(__file__).absolute().with_name('dotfiles-btop'))], start_new_session=True)

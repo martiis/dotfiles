@@ -76,6 +76,14 @@ class QuickSettingsTest(unittest.TestCase):
                     self.assertNotIn('--lines', command)
                     self.assertEqual(run.call_args.kwargs['input'], 'Bluetooth\nPower\n')
 
+    def test_system_menu_launches_screensaver(self):
+        panel = load_script()
+        with patch.object(panel, 'choose', return_value='Screensaver') as choose, \
+             patch.object(panel.subprocess, 'run') as run:
+            panel.system_menu()
+            self.assertIn('Screensaver', choose.call_args.args[1])
+            run.assert_called_once_with(['qs', '-n', '-d', '-c', 'screensaver'], check=True)
+
     def test_system_menu_power_requires_confirmation(self):
         panel = load_script()
         for label, action in [('Suspend', 'Suspend'), ('Log Out', 'Logout'),

@@ -35,7 +35,7 @@ class HyprlandSetupTests(unittest.TestCase):
         for name in ("bash", "dirname", "stow", "perl"):
             if executable := shutil.which(name):
                 (self.bin / name).symlink_to(executable)
-        for name in ("sudo", "pacman", "dconf"):
+        for name in ("sudo", "pacman", "dconf", "pipx"):
             path = self.bin / name
             path.write_text(f'#!/bin/bash\nprintf "%s:%s\\n" "{name}" "$*" >> "$MOCK_LOG"\n')
             path.chmod(0o700)
@@ -119,7 +119,8 @@ class HyprlandSetupTests(unittest.TestCase):
         sudo = self.bin / "sudo"
         sudo.write_text('#!/bin/bash\n[ ! -e "$HOME/.config/hypr/hyprland.lua" ] || exit 1\nprintf "%s\\n" "$*" >> "$MOCK_LOG"\n')
         self.run_setup("--packages", "--apply")
-        self.assertEqual(self.log.read_text(), "pacman -S --needed hyprland waybar\n")
+        self.assertEqual(self.log.read_text().splitlines(), ["pacman -S --needed hyprland waybar",
+                                                            "pipx:install terminaltexteffects==0.15.0"])
         self.assertTrue((self.home / ".config/hypr/hyprland.lua").is_symlink())
 
     def test_rejects_invalid_options_and_xdg_directory(self):
