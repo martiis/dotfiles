@@ -64,6 +64,7 @@ hl.window_rule({
     match = { class = "^$", title = "^$", xwayland = true, float = true, fullscreen = false, pin = false },
     no_focus = true,
 })
+hl.window_rule({ name = "focus-firefox-on-activate", match = { class = "^firefox$" }, focus_on_activate = true })
 hl.window_rule({ name = "float-pavucontrol", match = { class = "^org.pulseaudio.pavucontrol$" }, float = true })
 hl.window_rule({
     name = "float-wifi-picker",
