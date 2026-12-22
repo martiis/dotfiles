@@ -19,6 +19,11 @@ links. See [the Arch package list](../distro/arch/hyprland.sh) for the apps
 used by the session. This command doesn't link your shared Alacritty settings.
 Use [the base setup](setup.md#set-up-without-prompts) for those.
 
+The package step installs [Flea](https://github.com/thisisgm/flea) for your user
+if it isn't already installed and sets it as the default for opening folders.
+Super+E opens your home folder with that default. The setup doesn't uninstall
+Nautilus or change Open/Save dialogs. Use `flea --update` to update Flea.
+
 If Stow reports a conflict, inspect only the paths it names. Remove dangling
 links into the old `v1/` directory. Back up other conflicting files before
 moving them aside. Leave entire config directories in place.

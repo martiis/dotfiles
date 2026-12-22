@@ -32,15 +32,34 @@ class HyprlandSetupTests(unittest.TestCase):
         self.log = root / "calls"
         self.release = root / "os-release"
         self.release.write_text("ID=arch\n")
-        for name in ("bash", "dirname", "stow", "perl"):
+        for name in ("bash", "dirname", "stow", "perl", "mkdir", "mktemp", "rm"):
             if executable := shutil.which(name):
                 (self.bin / name).symlink_to(executable)
-        for name in ("sudo", "pacman", "dconf", "pipx"):
+        for name in ("sudo", "pacman", "dconf", "pipx", "xdg-mime"):
             path = self.bin / name
-            path.write_text(f'#!/bin/bash\nprintf "%s:%s\\n" "{name}" "$*" >> "$MOCK_LOG"\n')
+            body = '[[ -d $HOME/.config ]] || exit 1\n' if name == "xdg-mime" else ""
+            path.write_text(f'#!/bin/bash\n{body}printf "%s:%s\\n" "{name}" "$*" >> "$MOCK_LOG"\n')
             path.chmod(0o700)
         self.env = {"HOME": str(self.home), "PATH": str(self.bin),
                     "MOCK_LOG": str(self.log), "DOTFILES_OS_RELEASE": str(self.release)}
+
+    def mock_flea_download(self, checksum_passes=True):
+        curl = self.bin / "curl"
+        curl.write_text('''#!/bin/bash
+while [[ $1 != https:* ]]; do shift; done
+printf 'curl:%s\\n' "$1" >> "$MOCK_LOG"
+[[ $2 == -o ]] || exit 1
+printf '%s\\n' 'printf "flea-installer:%s\\n" "$*" >> "$MOCK_LOG"' > "$3"
+''')
+        curl.chmod(0o700)
+        sha256sum = self.bin / "sha256sum"
+        sha256sum.write_text(f'''#!/bin/bash
+read -r digest file
+[[ $digest =~ ^[a-f0-9]{{64}}$ && -f $file ]] || exit 2
+printf 'sha256sum:%s\\n' "$*" >> "$MOCK_LOG"
+exit {int(not checksum_passes)}
+''')
+        sha256sum.chmod(0o700)
 
     def run_setup(self, *args, success=True):
         result = subprocess.run(["bash", str(self.repo / "setup.sh"), "hyprland", *args],
@@ -115,13 +134,42 @@ class HyprlandSetupTests(unittest.TestCase):
     def test_package_preview_and_apply(self):
         output = self.run_setup("--packages")
         self.assertIn("hyprland waybar", output)
+        self.assertIn("Would install Flea", output)
         self.assertFalse(self.log.exists())
+        self.mock_flea_download()
         sudo = self.bin / "sudo"
         sudo.write_text('#!/bin/bash\n[ ! -e "$HOME/.config/hypr/hyprland.lua" ] || exit 1\nprintf "%s\\n" "$*" >> "$MOCK_LOG"\n')
         self.run_setup("--packages", "--apply")
-        self.assertEqual(self.log.read_text().splitlines(), ["pacman -S --needed hyprland waybar",
-                                                            "pipx:install terminaltexteffects==0.15.0"])
+        self.assertEqual(self.log.read_text().splitlines(), [
+            "pacman -S --needed hyprland waybar",
+            "pipx:install terminaltexteffects==0.15.0",
+            "curl:https://raw.githubusercontent.com/thisisgm/flea/v0.5.2/packaging/install.sh",
+            "sha256sum:--check --strict --status",
+            "flea-installer:--version 0.5.2",
+            "xdg-mime:default com.thisisgm.flea.desktop inode/directory",
+        ])
         self.assertTrue((self.home / ".config/hypr/hyprland.lua").is_symlink())
+
+    def test_existing_flea_install_is_reused(self):
+        launcher = self.home / ".local/bin/flea"
+        launcher.parent.mkdir(parents=True)
+        launcher.touch(mode=0o700)
+        data = self.home / "custom-data"
+        self.env["XDG_DATA_HOME"] = str(data)
+        desktop = data / "applications/com.thisisgm.flea.desktop"
+        desktop.parent.mkdir(parents=True)
+        desktop.touch()
+        self.run_setup("--packages", "--apply")
+        self.assertIn("xdg-mime:default com.thisisgm.flea.desktop inode/directory",
+                      self.log.read_text().splitlines())
+
+    def test_flea_checksum_failure_stops_before_running_installer(self):
+        self.mock_flea_download(checksum_passes=False)
+        output = self.run_setup("--packages", "--apply", success=False)
+        self.assertIn("Flea installer checksum does not match", output)
+        self.assertNotIn("flea-installer:", self.log.read_text())
+        self.assertNotIn("xdg-mime:", self.log.read_text())
+        self.assertFalse((self.home / ".config/hypr/hyprland.lua").exists())
 
     def test_rejects_invalid_options_and_xdg_directory(self):
         for args in (("--unknown",), ("--apply", "--apply"), ("--packages", "--packages")):
