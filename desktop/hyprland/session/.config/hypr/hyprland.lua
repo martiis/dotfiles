@@ -104,7 +104,7 @@ hl.bind("SUPER + RETURN", hl.dsp.exec_cmd('"$HOME/.local/bin/dotfiles-alacritty"
 hl.bind("SUPER + SHIFT + RETURN", hl.dsp.exec_cmd("herdr-app"), { description = "Open Herdr" })
 hl.bind("SUPER + W", hl.dsp.window.close(), { description = "Close window" })
 hl.bind("SUPER + M", hl.dsp.exec_cmd('"$HOME/.local/bin/dotfiles-hypr-power"'), { description = "Power menu" })
-hl.bind("SUPER + E", hl.dsp.exec_cmd("nautilus"), { description = "Open file manager" })
+hl.bind("SUPER + E", hl.dsp.exec_cmd('xdg-open "$HOME"'), { description = "Open file manager" })
 hl.bind("SUPER + SPACE", hl.dsp.exec_cmd([["$HOME/.local/bin/dotfiles-theme" wofi --show drun]]), { description = "Open applications" })
 hl.bind("SUPER + SHIFT + SPACE", hl.dsp.exec_cmd('"$HOME/.local/bin/dotfiles-quick-settings" --menu'), { description = "Quick settings" })
 hl.bind("SUPER + slash", hl.dsp.exec_cmd('"$HOME/.local/bin/dotfiles-shortcuts"'), { description = "Open shortcut guide" })
