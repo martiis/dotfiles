@@ -1,29 +1,59 @@
 #!/usr/bin/env python3
 import json
-from pathlib import Path
+import os
+import re
+import sys
 import subprocess
 
 
 MODIFIERS = ((64, 'Super'), (4, 'Ctrl'), (8, 'Alt'), (1, 'Shift'))
+KEY_LABELS = {'grave': '`', 'slash': '/', 'return': 'Return'}
+ACTION_GROUPS = (
+    ('Open ', 'Clipboard history', 'Quick settings'),
+    ('Focus workspace ', 'Move window to ', 'Toggle workspace map',
+     'Toggle special workspace', 'Next workspace', 'Previous workspace'),
+    ('Focus ', 'Swap window ', 'Resize window', 'Drag window', 'Close window',
+     'Maximize window', 'Fullscreen window', 'Toggle pseudo tiling', 'Toggle split'),
+)
+
+
+def action_group(description):
+    return next((index for index, prefixes in enumerate(ACTION_GROUPS)
+                 if description.startswith(prefixes)), len(ACTION_GROUPS))
+
+
+def clean(value):
+    return re.sub(r"[\x00-\x1f\x7f-\x9f]+", " ", value).strip()
+
+
+def query(name):
+    return json.loads(subprocess.check_output(['hyprctl', '-j', name], text=True))
 
 
 def main():
+    if sys.argv[1:] != ['--json']:
+        os.execvp('qs', ['qs', '-c', 'shortcut-guide', '--no-duplicate'])
     try:
-        result = subprocess.run(['hyprctl', '-j', 'binds'], capture_output=True, text=True, check=True)
-        binds = json.loads(result.stdout)
+        binds = query('binds')
+        error = ''
     except (OSError, subprocess.CalledProcessError, json.JSONDecodeError):
         binds = []
+        error = 'Shortcuts unavailable'
+    try:
+        monitors = query('monitors')
+        monitor = next((item['name'] for item in monitors if item['focused']), '')
+    except (OSError, subprocess.CalledProcessError, json.JSONDecodeError):
+        monitor = ''
+    categories = ('Apps and tools', 'Workspaces', 'Windows', 'System and media')
+    described = [bind for bind in binds if bind.get('description')]
     rows = []
-    for bind in binds:
-        if not bind.get('description'):
-            continue
+    for bind in sorted(described, key=lambda bind: action_group(bind['description'])):
         keys = [name for mask, name in MODIFIERS if bind['modmask'] & mask]
-        keys.append(bind['key'].replace('RETURN', 'Return'))
-        rows.append(' + '.join(keys) + '  |  ' + bind['description'].replace('\n', ' '))
-    subprocess.run([str(Path(__file__).resolve().with_name('dotfiles-theme')), 'wofi', '--dmenu',
-                    '--prompt', 'Shortcuts', '--no-custom-entry', '--cache-file', '/dev/null'],
-                   input='\n'.join(rows or ['No shortcuts available']) + '\n', text=True,
-                   stdout=subprocess.DEVNULL, check=False)
+        key = bind['key']
+        keys.append(KEY_LABELS.get(key.lower(), clean(key)))
+        rows.append({'chord': ' + '.join(keys), 'description': clean(bind['description']),
+                     'category': categories[action_group(bind['description'])]})
+    print(json.dumps({'monitor': clean(monitor), 'shortcuts': rows, 'error': error}))
 
 
 if __name__ == '__main__':
