@@ -15,20 +15,6 @@ can install it for you. See the [setup guide](docs/setup.md) for what the
 installer changes and how to undo it. See [AGENTS.md](AGENTS.md) for
 repository rules and verification commands.
 
-## Move existing v3 links
-
-If you already linked v3 from this checkout, preview the link migration before
-running setup:
-
-```sh
-bash setup.sh migrate-links
-bash setup.sh migrate-links --apply
-```
-
-The migration moves only existing file links. It doesn't install packages,
-import GNOME preferences, or change the managed blocks in your startup files.
-See the [migration limits](docs/setup.md#move-existing-v3-links).
-
 ## Repository layout
 
 | Path | Contents |

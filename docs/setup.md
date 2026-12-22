@@ -17,7 +17,6 @@ Then open a new terminal and run `zsh`. Setup never changes your login shell.
 ## Contents
 
 - [Before you start](#before-you-start)
-- [Move existing v3 links](#move-existing-v3-links)
 - [What setup asks](#what-setup-asks)
 - [What you get](#what-you-get)
 - [Key bindings](#key-bindings)
@@ -42,26 +41,6 @@ Then open a new terminal and run `zsh`. Setup never changes your login shell.
   lists `ubuntu` in `ID_LIKE`. It needs the same package names.
 - **Ubuntu with Zed or Herdr App:** install the apps yourself and put them on
   `PATH` before you choose their configs.
-
-## Move existing v3 links
-
-Run these commands from the same checkout you used to link v3. Don't edit
-app settings or run another setup while the links are being replaced:
-
-```sh
-bash setup.sh migrate-links          # preview
-bash setup.sh migrate-links --apply  # relink
-```
-
-The migration only replaces file symlinks that point to the old v3 package
-path for that file in this checkout. It works even when the old path no longer
-exists. It leaves regular files, links to other checkouts, and directory
-symlinks alone. It doesn't create links for packages you have not linked.
-
-If you used Stow without `--no-folding` and it linked a directory, back up
-the directory's local state before you unlink it and run setup again.
-If Stow still reports a conflict, inspect the path before moving it aside.
-The managed Zsh and Git block markers stay the same.
 
 ## What setup asks
 
@@ -471,8 +450,7 @@ App-specific notes:
   `onboarding = false` so the first launch doesn't rewrite the linked file.
   `herdr config reset-keys` would rewrite it.
 - The Alacritty theme colors are in the main config, so Ubuntu's Alacritty 0.13
-  works. If an earlier v3 setup left a broken link at
-  `~/.config/alacritty/theme/gruvbox-dark.toml`, delete it.
+  works.
 
 ## How managed-block updates work
 

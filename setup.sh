@@ -19,7 +19,6 @@ case "${1:-}" in
       '  stow            Preview or link the base configs.' \
       '  hyprland        Preview or link the Hyprland session. Add --packages for Arch packages.' \
       '  gnome-terminal  Preview or link the GNOME terminal list without importing preferences.' \
-      '  migrate-links   Preview or relink existing v3 file symlinks to the new layout.' \
       '  update-zshrc    Preview or update the managed Zsh block.' \
       '  update-block    Preview or update a managed block in a file.' \
       'Use --apply after the command to make changes.'
@@ -37,10 +36,6 @@ case "${1:-}" in
     stow_gnome_terminal -n -v || die 'Could not preview linking the GNOME terminal list.'
     if [[ $APPLY == true ]]; then stow_gnome_terminal; fi
     exit 0 ;;
-  migrate-links)
-    shift
-    command -v python3 >/dev/null || die 'Install Python 3 to migrate existing links.'
-    exec python3 "$SCRIPT_DIR/scripts/migrate-links.py" "$@" ;;
   '')
     (( $# == 0 )) || die 'Unknown command. Use setup.sh --help.' ;;
   *) die 'Unknown command. Use setup.sh --help.' ;;

@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Shared helpers for v3's opt-in setup scripts.
 info() { printf '==> %s\n' "$1"; }
 warn() { printf 'Warning: %s\n' "$1" >&2; }
 die() { warn "$1"; exit 1; }
